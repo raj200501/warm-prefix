@@ -55,6 +55,8 @@ export interface Turn {
   /** Minimum capability tier a model needs to run this turn. */
   minTier?: number;
   compaction?: Compaction;
+  /** True when this request produced the summary that the next turn's compaction installs. */
+  summarizer?: boolean;
   spawns?: Spawn[];
   usage?: Usage;
   /** Lifetime class used for cache writes of this turn. Defaults to the profile default. */

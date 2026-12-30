@@ -1,0 +1,394 @@
+{
+  "environment": {
+    "date": "2026-12-30",
+    "node": "v22.24.0",
+    "platform": "linux x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "memoryGb": 16,
+    "seed": 1,
+    "mode": "full"
+  },
+  "id": "E1",
+  "title": "Cache-blind and cache-aware routing relative to all-frontier",
+  "setup": [
+    "30 synthetic \"implementation\" sessions of 200 turns each (seed 1); the routing policy fitted its run lengths on 20 other sessions (seed 1001).",
+    "Two models: a frontier model at $5 input / $25 output per MTok and a cheaper one at 1/x of those prices. Explicit breakpoints, 5-minute lifetime, cache writes at 1.25 x input, cache reads at the stated fraction of input.",
+    "Turns that need tier 3 run on the frontier model; all other turns may run on either. Token counts are held at their recorded values.",
+    "All values are total cost divided by the cost of running every turn on the frontier model. Above 1.0 means routing cost more than not routing.",
+    "The by-turn table is cumulative from the first turn. The hindsight optimum minimises the total of the whole session, so its running total can be above another policy at an early turn. Prompts grow until the generator compacts them at 150,000 tokens, which first happens between turns 40 and 60."
+  ],
+  "tables": [
+    {
+      "caption": "Cost relative to all-frontier, by price gap and cached-read price",
+      "header": [
+        "price gap",
+        "read / input",
+        "cache-blind",
+        "break-even-survival",
+        "hindsight optimum"
+      ],
+      "rows": [
+        [
+          "1.5x",
+          "1.00",
+          "0.849",
+          "0.849",
+          "0.849"
+        ],
+        [
+          "1.5x",
+          "0.50",
+          "0.904",
+          "0.904",
+          "0.895"
+        ],
+        [
+          "1.5x",
+          "0.25",
+          "0.981",
+          "0.979",
+          "0.941"
+        ],
+        [
+          "1.5x",
+          "0.10",
+          "1.098",
+          "1.000",
+          "0.972"
+        ],
+        [
+          "1.5x",
+          "0.05",
+          "1.174",
+          "1.000",
+          "0.973"
+        ],
+        [
+          "2x",
+          "1.00",
+          "0.766",
+          "0.766",
+          "0.766"
+        ],
+        [
+          "2x",
+          "0.50",
+          "0.817",
+          "0.817",
+          "0.812"
+        ],
+        [
+          "2x",
+          "0.25",
+          "0.889",
+          "0.892",
+          "0.865"
+        ],
+        [
+          "2x",
+          "0.10",
+          "0.999",
+          "0.978",
+          "0.927"
+        ],
+        [
+          "2x",
+          "0.05",
+          "1.070",
+          "1.000",
+          "0.948"
+        ],
+        [
+          "3x",
+          "1.00",
+          "0.683",
+          "0.683",
+          "0.683"
+        ],
+        [
+          "3x",
+          "0.50",
+          "0.731",
+          "0.731",
+          "0.727"
+        ],
+        [
+          "3x",
+          "0.25",
+          "0.798",
+          "0.798",
+          "0.780"
+        ],
+        [
+          "3x",
+          "0.10",
+          "0.900",
+          "0.910",
+          "0.851"
+        ],
+        [
+          "3x",
+          "0.05",
+          "0.966",
+          "0.937",
+          "0.889"
+        ],
+        [
+          "5x",
+          "1.00",
+          "0.617",
+          "0.617",
+          "0.617"
+        ],
+        [
+          "5x",
+          "0.50",
+          "0.661",
+          "0.661",
+          "0.659"
+        ],
+        [
+          "5x",
+          "0.25",
+          "0.724",
+          "0.724",
+          "0.710"
+        ],
+        [
+          "5x",
+          "0.10",
+          "0.820",
+          "0.833",
+          "0.780"
+        ],
+        [
+          "5x",
+          "0.05",
+          "0.882",
+          "0.890",
+          "0.822"
+        ]
+      ]
+    },
+    {
+      "caption": "Where cache-blind routing crosses 1.0",
+      "header": [
+        "price gap",
+        "ratio at read = 1.00",
+        "ratio at read = 0.01",
+        "crossing"
+      ],
+      "rows": [
+        [
+          "1.5x",
+          "0.849",
+          "1.267",
+          "crosses 1.0 at a read price of 0.215 x input"
+        ],
+        [
+          "2x",
+          "0.766",
+          "1.157",
+          "crosses 1.0 at a read price of 0.099 x input"
+        ],
+        [
+          "3x",
+          "0.683",
+          "1.046",
+          "crosses 1.0 at a read price of 0.031 x input"
+        ],
+        [
+          "5x",
+          "0.617",
+          "0.958",
+          "below 1.0 at every read price"
+        ]
+      ]
+    },
+    {
+      "caption": "Cumulative cost relative to all-frontier by turn index (read / input = 0.10)",
+      "header": [
+        "price gap",
+        "policy",
+        "turn 5",
+        "turn 10",
+        "turn 20",
+        "turn 30",
+        "turn 40",
+        "turn 50",
+        "turn 100",
+        "turn 150",
+        "turn 200"
+      ],
+      "rows": [
+        [
+          "1.5x",
+          "cache-blind",
+          "0.956",
+          "0.959",
+          "0.978",
+          "1.025",
+          "1.082",
+          "1.096",
+          "1.091",
+          "1.093",
+          "1.094"
+        ],
+        [
+          "1.5x",
+          "break-even-survival",
+          "0.998",
+          "0.994",
+          "1.004",
+          "1.002",
+          "1.002",
+          "1.001",
+          "1.001",
+          "1.000",
+          "1.000"
+        ],
+        [
+          "1.5x",
+          "optimum",
+          "0.973",
+          "0.975",
+          "0.966",
+          "0.963",
+          "0.976",
+          "0.977",
+          "0.970",
+          "0.972",
+          "0.973"
+        ],
+        [
+          "2x",
+          "cache-blind",
+          "0.882",
+          "0.888",
+          "0.899",
+          "0.940",
+          "0.990",
+          "0.999",
+          "0.994",
+          "0.997",
+          "0.995"
+        ],
+        [
+          "2x",
+          "break-even-survival",
+          "0.881",
+          "0.901",
+          "0.905",
+          "0.931",
+          "0.958",
+          "0.969",
+          "0.973",
+          "0.976",
+          "0.975"
+        ],
+        [
+          "2x",
+          "optimum",
+          "0.885",
+          "0.890",
+          "0.894",
+          "0.922",
+          "0.939",
+          "0.934",
+          "0.928",
+          "0.928",
+          "0.925"
+        ],
+        [
+          "3x",
+          "cache-blind",
+          "0.808",
+          "0.818",
+          "0.820",
+          "0.854",
+          "0.898",
+          "0.903",
+          "0.897",
+          "0.901",
+          "0.895"
+        ],
+        [
+          "3x",
+          "break-even-survival",
+          "0.810",
+          "0.828",
+          "0.840",
+          "0.866",
+          "0.903",
+          "0.904",
+          "0.905",
+          "0.907",
+          "0.906"
+        ],
+        [
+          "3x",
+          "optimum",
+          "0.804",
+          "0.827",
+          "0.825",
+          "0.849",
+          "0.872",
+          "0.859",
+          "0.856",
+          "0.855",
+          "0.847"
+        ],
+        [
+          "5x",
+          "cache-blind",
+          "0.748",
+          "0.761",
+          "0.757",
+          "0.786",
+          "0.825",
+          "0.825",
+          "0.819",
+          "0.824",
+          "0.816"
+        ],
+        [
+          "5x",
+          "break-even-survival",
+          "0.748",
+          "0.761",
+          "0.771",
+          "0.807",
+          "0.853",
+          "0.840",
+          "0.831",
+          "0.834",
+          "0.829"
+        ],
+        [
+          "5x",
+          "optimum",
+          "0.747",
+          "0.774",
+          "0.759",
+          "0.787",
+          "0.803",
+          "0.793",
+          "0.789",
+          "0.787",
+          "0.776"
+        ]
+      ]
+    }
+  ],
+  "findings": [
+    "With the cheaper model at 1/1.5 of the frontier price, cache-blind routing costs more than all-frontier once cached reads cost less than 0.215 x the input price.",
+    "With the cheaper model at 1/2 of the frontier price, cache-blind routing costs more than all-frontier once cached reads cost less than 0.099 x the input price.",
+    "With the cheaper model at 1/3 of the frontier price, cache-blind routing costs more than all-frontier once cached reads cost less than 0.031 x the input price.",
+    "At a 0.10 read fraction and a 1.5x price gap, cache-blind routing is above all-frontier from turn 30 on the grid (ratio 1.025).",
+    "At a 0.10 read fraction and a 2x price gap, cache-blind routing stays below all-frontier through turn 200 (ratio 0.995 at the end).",
+    "At a 0.10 read fraction and a 3x price gap, cache-blind routing stays below all-frontier through turn 200 (ratio 0.895 at the end).",
+    "At a 0.10 read fraction and a 5x price gap, cache-blind routing stays below all-frontier through turn 200 (ratio 0.816 at the end)."
+  ],
+  "seconds": 6.6523437969999994
+}

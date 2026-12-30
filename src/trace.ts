@@ -141,6 +141,12 @@ export function validateTurn(raw: unknown, previous: Segment[], where: string): 
     };
     turn.compaction = compaction;
   }
+  if (raw['summarizer'] !== undefined) {
+    if (typeof raw['summarizer'] !== 'boolean') {
+      throw new TraceError(`${where}.summarizer must be a boolean`);
+    }
+    if (raw['summarizer']) turn.summarizer = true;
+  }
   if (raw['spawns'] !== undefined) {
     if (!Array.isArray(raw['spawns'])) throw new TraceError(`${where}.spawns must be an array`);
     turn.spawns = raw['spawns'].map((s, i): Spawn => {

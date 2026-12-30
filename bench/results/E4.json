@@ -1,0 +1,206 @@
+{
+  "environment": {
+    "date": "2026-12-30",
+    "node": "v22.24.0",
+    "platform": "linux x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "memoryGb": 16,
+    "seed": 1,
+    "mode": "full"
+  },
+  "id": "E4",
+  "title": "Lifetime class chosen at write time",
+  "setup": [
+    "syn-large of generic-explicit: a 100000-token prefix is cached after the request; the request itself writes 2,000, 20,000 or 100,000 tokens. The 5-minute class writes at $6.25 per MTok, the 1-hour class at $10.00.",
+    "Expected total = write cost now + expected cost of the following gap (pings and a possible miss) under the Bayes-optimal ping limit for that class. A miss re-writes the prefix at the price of the same class.",
+    "The last column re-estimates both totals from 50000 freshly sampled gaps (seed 1)."
+  ],
+  "tables": [
+    {
+      "caption": "Expected total per class and the class chosen",
+      "header": [
+        "tokens written",
+        "gap distribution",
+        "5m class",
+        "1h class",
+        "chosen",
+        "saving vs the other class",
+        "sampled 5m / 1h"
+      ],
+      "rows": [
+        [
+          "2,000",
+          "exponential, mean 2 min",
+          "$0.0172 (limit 16)",
+          "$0.0200 (limit 2)",
+          "5m",
+          "14.1%",
+          "$0.0172 / $0.0200"
+        ],
+        [
+          "2,000",
+          "exponential, mean 10 min",
+          "$0.0913 (limit 79)",
+          "$0.0201 (limit 7)",
+          "1h",
+          "78.0%",
+          "$0.0910 / $0.0201"
+        ],
+        [
+          "2,000",
+          "exponential, mean 60 min",
+          "$0.5415 (limit 0)",
+          "$0.0492 (limit 40)",
+          "1h",
+          "90.9%",
+          "$0.5414 / $0.0492"
+        ],
+        [
+          "2,000",
+          "log-normal, median 4 min, sigma 1.2",
+          "$0.0737 (limit 29)",
+          "$0.0208 (limit 95)",
+          "1h",
+          "71.8%",
+          "$0.0731 / $0.0208"
+        ],
+        [
+          "2,000",
+          "Pareto, min 30 s, alpha 1.1",
+          "$0.0267 (limit 11)",
+          "$0.0210 (limit 19)",
+          "1h",
+          "21.2%",
+          "$0.0263 / $0.0210"
+        ],
+        [
+          "2,000",
+          "bimodal: 80% ~45 s, 20% ~40 min (empirical)",
+          "$0.1040 (limit 37)",
+          "$0.0225 (limit 3)",
+          "1h",
+          "78.4%",
+          "$0.1001 / $0.0223"
+        ],
+        [
+          "20,000",
+          "exponential, mean 2 min",
+          "$0.1297 (limit 16)",
+          "$0.2000 (limit 2)",
+          "5m",
+          "35.2%",
+          "$0.1297 / $0.2000"
+        ],
+        [
+          "20,000",
+          "exponential, mean 10 min",
+          "$0.2038 (limit 79)",
+          "$0.2001 (limit 7)",
+          "1h",
+          "1.8%",
+          "$0.2035 / $0.2001"
+        ],
+        [
+          "20,000",
+          "exponential, mean 60 min",
+          "$0.6540 (limit 0)",
+          "$0.2292 (limit 40)",
+          "1h",
+          "65.0%",
+          "$0.6539 / $0.2292"
+        ],
+        [
+          "20,000",
+          "log-normal, median 4 min, sigma 1.2",
+          "$0.1862 (limit 29)",
+          "$0.2008 (limit 95)",
+          "5m",
+          "7.3%",
+          "$0.1856 / $0.2008"
+        ],
+        [
+          "20,000",
+          "Pareto, min 30 s, alpha 1.1",
+          "$0.1392 (limit 11)",
+          "$0.2010 (limit 19)",
+          "5m",
+          "30.8%",
+          "$0.1388 / $0.2010"
+        ],
+        [
+          "20,000",
+          "bimodal: 80% ~45 s, 20% ~40 min (empirical)",
+          "$0.2165 (limit 37)",
+          "$0.2025 (limit 3)",
+          "1h",
+          "6.5%",
+          "$0.2126 / $0.2023"
+        ],
+        [
+          "100,000",
+          "exponential, mean 2 min",
+          "$0.6297 (limit 16)",
+          "$1.0000 (limit 2)",
+          "5m",
+          "37.0%",
+          "$0.6297 / $1.0000"
+        ],
+        [
+          "100,000",
+          "exponential, mean 10 min",
+          "$0.7038 (limit 79)",
+          "$1.0001 (limit 7)",
+          "5m",
+          "29.6%",
+          "$0.7035 / $1.0001"
+        ],
+        [
+          "100,000",
+          "exponential, mean 60 min",
+          "$1.1540 (limit 0)",
+          "$1.0292 (limit 40)",
+          "1h",
+          "10.8%",
+          "$1.1539 / $1.0292"
+        ],
+        [
+          "100,000",
+          "log-normal, median 4 min, sigma 1.2",
+          "$0.6862 (limit 29)",
+          "$1.0008 (limit 95)",
+          "5m",
+          "31.4%",
+          "$0.6856 / $1.0008"
+        ],
+        [
+          "100,000",
+          "Pareto, min 30 s, alpha 1.1",
+          "$0.6392 (limit 11)",
+          "$1.0010 (limit 19)",
+          "5m",
+          "36.1%",
+          "$0.6388 / $1.0010"
+        ],
+        [
+          "100,000",
+          "bimodal: 80% ~45 s, 20% ~40 min (empirical)",
+          "$0.7165 (limit 37)",
+          "$1.0025 (limit 3)",
+          "5m",
+          "28.5%",
+          "$0.7126 / $1.0023"
+        ]
+      ]
+    }
+  ],
+  "findings": [
+    "exponential, mean 2 min, 2,000 tokens written: 5m is cheaper by 14.1%.",
+    "exponential, mean 10 min, 2,000 tokens written: 1h is cheaper by 78.0%.",
+    "exponential, mean 60 min, 2,000 tokens written: 1h is cheaper by 90.9%.",
+    "log-normal, median 4 min, sigma 1.2, 2,000 tokens written: 1h is cheaper by 71.8%.",
+    "Pareto, min 30 s, alpha 1.1, 2,000 tokens written: 1h is cheaper by 21.2%.",
+    "bimodal: 80% ~45 s, 20% ~40 min (empirical), 2,000 tokens written: 1h is cheaper by 78.4%."
+  ],
+  "seconds": 0.2052953460000008
+}

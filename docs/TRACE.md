@@ -29,22 +29,23 @@ silent upgrade. Fields not listed here are ignored on read and dropped on write.
 
 A turn is one model request and its response.
 
-| Field          | Type    | Required | Meaning                                                                                                                                                        |
-| -------------- | ------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`         | string  | yes      | `"turn"`                                                                                                                                                       |
-| `startMs`      | number  | yes      | Time the request was sent, in milliseconds. Any epoch; only differences matter.                                                                                |
-| `endMs`        | number  | yes      | Time the response finished.                                                                                                                                    |
-| `model`        | string  | yes      | Model that ran the turn. Must be a model id of the profile used for pricing, or be mapped to one with an alias.                                                |
-| `keep`         | integer | \*       | Number of leading segments of the previous turn's prompt that this prompt retains. `0` on the first turn.                                                      |
-| `append`       | array   | \*       | Segments that follow the retained ones.                                                                                                                        |
-| `segments`     | array   | \*       | Alternative to `keep`/`append`: the full ordered prompt. Converted on read by taking the longest common prefix with the previous prompt.                       |
-| `outputTokens` | integer | yes      | Tokens generated.                                                                                                                                              |
-| `toolWaitMs`   | integer | no       | Tool or idle time after `endMs` before the next request. Informational: expiry is always computed from `startMs`/`endMs`.                                      |
-| `minTier`      | integer | no       | Minimum capability tier a model needs for this turn. Compared with `tier` in the profile.                                                                      |
-| `lifetime`     | string  | no       | Cache lifetime class used for this turn's cache writes. Defaults to the profile's `defaultLifetime`.                                                           |
-| `compaction`   | object  | no       | Marks a turn whose prefix was rewritten: `{ "droppedTokens": n, "summaryTokens": n }`. The rewrite itself is expressed by `keep`/`append`; this is annotation. |
-| `spawns`       | array   | no       | Subagents started by this turn: `[{ "childSession": <id>, "mode": "fork" \| "spec" }]`.                                                                        |
-| `usage`        | object  | no       | Provider-reported usage, for `reconcile`. See below.                                                                                                           |
+| Field          | Type    | Required | Meaning                                                                                                                                                                                              |
+| -------------- | ------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`         | string  | yes      | `"turn"`                                                                                                                                                                                             |
+| `startMs`      | number  | yes      | Time the request was sent, in milliseconds. Any epoch; only differences matter.                                                                                                                      |
+| `endMs`        | number  | yes      | Time the response finished.                                                                                                                                                                          |
+| `model`        | string  | yes      | Model that ran the turn. Must be a model id of the profile used for pricing, or be mapped to one with an alias.                                                                                      |
+| `keep`         | integer | \*       | Number of leading segments of the previous turn's prompt that this prompt retains. `0` on the first turn.                                                                                            |
+| `append`       | array   | \*       | Segments that follow the retained ones.                                                                                                                                                              |
+| `segments`     | array   | \*       | Alternative to `keep`/`append`: the full ordered prompt. Converted on read by taking the longest common prefix with the previous prompt.                                                             |
+| `outputTokens` | integer | yes      | Tokens generated.                                                                                                                                                                                    |
+| `toolWaitMs`   | integer | no       | Tool or idle time after `endMs` before the next request. Informational: expiry is always computed from `startMs`/`endMs`.                                                                            |
+| `minTier`      | integer | no       | Minimum capability tier a model needs for this turn. Compared with `tier` in the profile.                                                                                                            |
+| `lifetime`     | string  | no       | Cache lifetime class used for this turn's cache writes. Defaults to the profile's `defaultLifetime`.                                                                                                 |
+| `compaction`   | object  | no       | Marks a turn whose prefix was rewritten: `{ "droppedTokens": n, "summaryTokens": n }`. The rewrite itself is expressed by `keep`/`append`; this is annotation.                                       |
+| `summarizer`   | boolean | no       | `true` on the request that wrote the summary which the next turn's compaction installs; its last appended segment is the summarisation instruction. Lets `recompact` remove or re-place compactions. |
+| `spawns`       | array   | no       | Subagents started by this turn: `[{ "childSession": <id>, "mode": "fork" \| "spec" }]`.                                                                                                              |
+| `usage`        | object  | no       | Provider-reported usage, for `reconcile`. See below.                                                                                                                                                 |
 
 \* Either `segments`, or `keep` and `append`. Writers should prefer `keep`/`append`: a session of
 T turns then has O(T) segments in the file instead of O(T^2).

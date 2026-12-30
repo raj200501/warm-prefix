@@ -1,0 +1,47 @@
+{
+  "schema": "warm-prefix.profile/1",
+  "id": "generic-narrow",
+  "description": "Synthetic three-tier price sheet with the cache rules of generic-explicit but only a 2x price step between tiers, for the regime where a model switch saves little per token. Model names are invented.",
+  "asOf": "2026-12-30",
+  "synthetic": true,
+  "cache": {
+    "mode": "explicit",
+    "lifetimes": [
+      { "id": "5m", "ttlMs": 300000 },
+      { "id": "1h", "ttlMs": 3600000 }
+    ],
+    "defaultLifetime": "5m",
+    "refreshOnRead": true,
+    "minCacheableTokens": 1024,
+    "maxBreakpoints": 4,
+    "lookbackBlocks": 20,
+    "readGranularityTokens": 1,
+    "ttlAnchor": "start"
+  },
+  "models": [
+    {
+      "id": "syn-large",
+      "tier": 3,
+      "input": 5000000,
+      "cacheRead": 500000,
+      "cacheWrite": { "5m": 6250000, "1h": 10000000 },
+      "output": 25000000
+    },
+    {
+      "id": "syn-medium",
+      "tier": 2,
+      "input": 2500000,
+      "cacheRead": 250000,
+      "cacheWrite": { "5m": 3125000, "1h": 5000000 },
+      "output": 12500000
+    },
+    {
+      "id": "syn-small",
+      "tier": 1,
+      "input": 1250000,
+      "cacheRead": 125000,
+      "cacheWrite": { "5m": 1562500, "1h": 2500000 },
+      "output": 6250000
+    }
+  ]
+}

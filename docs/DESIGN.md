@@ -20,6 +20,11 @@ profile (JSON)  ------------------------^
   cache entries, and one that reduces a state to the part that can still matter.
 - `src/ledger.ts` prices turns in integer money and produces the ledger.
 - `src/profile.ts` validates provider profiles, which are pure data.
+- `src/optimal.ts` is the hindsight scheduler (section 6); `src/policy.ts` holds the online
+  policies and `regret` (section 8); `src/estimator.ts` fits run lengths on a corpus.
+- `src/breakeven.ts` and `src/keepalive.ts` are the closed forms (`docs/THEORY.md`).
+- `src/compaction.ts` re-places compactions; `src/synth.ts` generates synthetic sessions;
+  `src/bench.ts` runs the experiments; `src/report.ts` renders the HTML report.
 
 Everything is a pure function of plain data except `loadProfile`/`listProfiles`, which read the
 JSON files in `profiles/`.
@@ -65,10 +70,11 @@ following. The parameters in `code font` come from the profile's `cache` object.
 **R2. Minimum length.** A prefix shorter than `minCacheableTokens` (a model may override it) is
 never cached and never read.
 
-**R3. Explicit mode: breakpoints.** The request places breakpoints at the end of the leading
-run of `system`/`tools` segments (the _stable_ boundary) and at the end of the prompt (the
-_tail_). Under `anchored` placement it also places one on the deepest live entry that is a
-prefix of `P`, which needs `maxBreakpoints >= 2`; the stable breakpoint needs one more.
+**R3. Explicit mode: breakpoints.** The request always places a breakpoint at the end of the
+prompt (the _tail_). Under `anchored` placement it also places one on the deepest live entry
+that is a prefix of `P`, which needs `maxBreakpoints >= 2`. With a breakpoint to spare
+(`maxBreakpoints >= 2` under `tail` placement, `>= 3` under `anchored`) it places one at the
+end of the leading run of `system`/`tools` segments (the _stable_ boundary).
 
 **R4. Explicit mode: lookup.** The hit is the deepest live entry of `m` that is a prefix of `P`
 and can be found. Under `anchored` placement every such entry can be found. Under `tail`
@@ -133,3 +139,169 @@ depths, recurring content, empty segments, gaps one millisecond either side of a
 under random profiles through both implementations and requires identical tokens and costs on
 every turn. `test/reconcile.test.ts` holds fixtures whose expected usage was derived by hand
 from the rules, with the derivation written out.
+
+## 6. Hindsight optimum
+
+`optimalSchedule` finds the cheapest assignment of models to turns for a whole session, by
+dynamic programming over turns. It is exact: a property test compares it with a brute-force
+search over all `models^turns` assignments on thousands of random sessions of up to 12 turns
+and 3 models (`test/optimal.test.ts`), and every schedule it returns is re-priced by `reprice`
+and must match to the picodollar.
+
+**State.** What a schedule has done so far matters to later turns only through the cache: for
+every model, the entries it holds and when each expires. The state after turn `t` is that
+tuple of entry lists. The transition for running turn `t + 1` on model `m` is `cacheStep` on
+`m`'s list; the other lists are unchanged.
+
+**Canonical states.** Different histories often leave caches that no later turn can tell
+apart. `canonicalize` removes from each list, without changing the price of any later turn:
+
+1. entries that expire before the next turn starts;
+2. entries that no later prompt contains (the tree knows each node's future uses);
+3. entries _shadowed_ by a deeper entry of the same model that lives at least as long and is
+   on the same future prompts: whenever the shallow one could be read, the deep one is read
+   instead.
+
+States with equal canonical lists are merged, keeping the cheaper. Rule 3 is exact only when
+every write of the run uses one lifetime class (a refresh restores an entry's own class, D4,
+so with mixed classes a shallow long-lived entry can matter after the deep one is gone); the
+scheduler applies it only then, and always in automatic mode, where a prompt replaces its
+prefixes anyway.
+
+**Dominance.** A state can be dropped if another state costs no more and its cache is at
+least as warm for every model: `covers` checks that every entry of the dropped state has a
+counterpart that is at least as deep on the same future prompts and expires no earlier. This
+is sound because a warmer cache never makes a later turn dearer and never leaves a colder
+cache behind, which holds when reads refresh entries (R6 with `refreshOnRead`, D3).
+
+- D9. Dominance is switched off when the profile does not refresh on read, and with mixed
+  lifetime classes in explicit mode. In both cases a "warmer" state can lose: without
+  refresh, a state that reads an old entry keeps its early expiry where a colder state would
+  have written a fresh one. Mutation testing showed the brute-force property does not catch
+  an unsound rule there, so the conservative choice is to not prune and let the state space
+  grow. A hand-built case (`keeps a costlier state whose cache expires later`) pins the
+  expiry comparison.
+- D10. A state is compared only with the 256 cheapest survivors of its turn. Dropping fewer
+  states is always safe, and it keeps the pass linear when a turn has tens of thousands of
+  states.
+
+**Complexity.** In the common case (no content that recurs after a truncation) a model's
+canonical list is determined by the last turn it ran, as long as that entry is still alive.
+With `L` the number of turns that fit into one lifetime and `M` models, a turn has at most
+about `(L + 1)^(M - 1)` states, each with `M` transitions that cost one cache step. Time is
+`O(n * L^(M-1) * M)` cache steps, memory `O(n * L^(M-1))` for the back-pointers (five bytes
+per state and turn). On the synthetic missions of `bench/results/E6.md` the widest turn has 14
+states with two models, 198 with three, 8,477 with four and 62,624 with five.
+
+- D11. For many models the exact search becomes slow, so `constraints.maxStates` offers a
+  bounded-width search that keeps the cheapest states of each turn. It returns a feasible
+  schedule with its exact cost and sets `stats.exact = false` when it cut anything; such a
+  result is an upper bound on the optimum, never presented as the optimum. The default is
+  unbounded and exact.
+- D12. The scheduler chooses models only. Keep-alive pings are priced by `reprice` but not
+  searched over, and the lifetime class is an input (`constraints.lifetime` or the trace's
+  per-turn value), not a decision. Searching over both would multiply the state space; the
+  keep-alive question is answered separately in closed form.
+
+## 7. Counterfactual pricing
+
+`reprice(session, assignment, profile, assumptions)` prices the same turns under another
+model assignment. What "the same turns" means is an assumption, and every ledger lists the
+ones it used:
+
+- **Token counts are held at their recorded values.** A different model is assumed to produce
+  the same transcript. Two knobs relax this per model: `tokenizerRatio` scales every prompt
+  segment (rounded per segment to a whole token) and `outputMultiplier` scales output tokens.
+- **Minimum tier.** A turn with `minTier` may only run on a model of that tier or above
+  (`tierPolicy: "hard"`, the default; an assignment that violates it throws). With
+  `tierPolicy: "penalty"` it may run below its tier and pays `retryPenaltyPermille`
+  thousandths of its cost on top, the expected cost of retrying. Where `minTier` comes from
+  is up to whoever writes the trace; the synthetic generator draws it per phase.
+- **Lifetime class** of cache writes: per turn from the trace, or one class for the run.
+- **Breakpoint placement**: `anchored` or `tail` (D5).
+- **Keep-alive pings** at given times, priced by R8.
+- **Compaction.** `recompact(session, rule)` removes the recorded compactions and places new
+  ones wherever the prompt would exceed `thresholdTokens`: a summarisation request (the prompt
+  so far plus an instruction, `summaryTokens` of output) followed by a turn whose prompt is
+  the stable lead, a summary segment and that turn's new content. `thresholdTokens: 0` never
+  compacts. To undo a compaction the trace must mark it (`compaction` on the rewritten turn,
+  `summarizer` on the request that wrote the summary); an unmarked truncation is refused.
+- D13. `recompact` keeps the recorded content and timing of every other turn. It does not
+  model that a model working from a summary might take more turns; like token counts, the
+  number of turns is held fixed.
+
+## 8. Online policies
+
+A policy sees a `Decision`: the turn index and time, its minimum tier, whether the prompt was
+rewritten, the previous model, running means of growth, output and turn interval, and per
+model the prices, the prompt size in that model's tokens and how much of it that model would
+read from its cache now. It sees nothing about the turn's own output or anything later.
+`runPolicy` builds each decision from the simulator state and prices the choices with the same
+ledger code as `replay`; `regret` divides by the hindsight optimum under the same assumptions.
+
+- `always-frontier`: the highest tier on every turn.
+- `cache-blind`: the cheapest feasible model by list price, ignoring the cache.
+- `compaction-only`: keeps its model, changes only where the prompt was rewritten (the cache
+  is lost there anyway) or where the turn needs a higher tier.
+- `break-even`: for each feasible model, the expected cost of the next `horizon` turns from
+  its current cache state (section 1 of `docs/THEORY.md`); moves when the saving exceeds
+  `hysteresis` times the cost of the candidate's cold start.
+- `break-even-survival`: the same rule with the horizon estimated per decision as the mean
+  residual length of the current stretch, from an empirical survival curve of how long
+  stretches of each minimum tier last in a corpus (`fitSurvival`).
+
+- D14. The policies are deliberately simple and their regret is reported as measured. On the
+  synthetic corpus `cache-blind` is close to the optimum when the price step between tiers is
+  5x and the break-even rules do not beat it there; they help when the step is 2x
+  (`bench/results/E2.md`). No tuning was done to change that picture.
+
+## 9. Break-even forms and keep-alive
+
+The closed forms and their derivations are in `docs/THEORY.md`. Decisions:
+
+- D15. The break-even answer is an integer number of turns, settled by evaluating the cost
+  polynomial at the integers around the real root, so that floating-point error in the root
+  cannot shift it. The numeric fallback (`numeric: true`) searches turn by turn.
+- D16. Keep-alive pings follow a fixed timetable, one every `ttl - margin` (5 s margin by
+  default, at most a tenth of the lifetime, at least 1 ms because an entry is dead at its
+  expiry instant, R1). The margin makes the guarantees additive: a request that arrives inside
+  it has paid for one ping the hindsight plan would not have sent.
+- D17. The deterministic rule evaluates the limits `ceil(B/r) - 1` and one less and takes the
+  one with the smaller worst case. A property test found prices where the textbook limit is
+  not the better of the two.
+- D18. A keep-alive ping is billed `keepAliveOutputTokens` (default 1) output tokens on top of
+  the read: a request cannot ask for zero output.
+
+## 10. Synthetic corpus
+
+There is no public corpus of agent sessions with prompt structure, timing and tier needs, so
+the experiments run on generated sessions. `synthesize({ scenario, seed })` is deterministic
+and every session carries `meta.synthetic = true`. A scenario is a parameter set
+(`ScenarioParams` in `src/synth.ts`):
+
+- session length (uniform), system and tools sizes, first user message;
+- per turn: a tool result (log-normal tokens) and an output (log-normal tokens);
+- the pause before a turn: a tool-call pause (uniform) or, with `idleProbability`, an idle gap
+  (log-normal) standing for a person or a build;
+- phases: stretches of turns with one minimum tier; the kind of the next phase is drawn by
+  weight (never the same twice in a row) and its length is geometric;
+- compaction at a prompt size: a summarisation request, then a rewritten prompt;
+- worker subagents: with `spawnProbability` a turn spawns a worker that either forks the
+  parent's prompt or starts from a written brief, runs for a uniform number of turns below
+  tier 3 and is recorded as its own session with `parent` set.
+
+Three packs ship: `interactive` (8-30 turns, no compaction), `implementation` (120-260 turns,
+compaction at 150,000 tokens) and `mission` (320-520 turns, idle gaps with a 7-minute median,
+compaction at 160,000 tokens, workers). The parameter values are stated in `SCENARIOS`; they
+were chosen to look like ordinary software-engineering agent sessions, not fitted to data.
+
+- D19. Sessions are recorded on one model (the top tier by default) with a `minTier` per turn.
+  The experiments then ask what other assignments would have cost. This keeps the question
+  apart from answer quality, which the tool does not model.
+
+## 11. Experiments
+
+`warm-prefix bench` regenerates `bench/results/` from a seed. Everything except the timings in
+E6 is deterministic. Each result file states its setup, the command that regenerates it, and
+the date and machine it was produced on. `--smoke` runs every experiment at a small size to
+check that it still runs; its numbers are not meant to be read.

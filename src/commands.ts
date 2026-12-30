@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { UsageError, type Args, type Io } from './args.js';
 import { ledgerSummary, ledgerTable, notes, table, type Cell } from './format.js';
+import { recompact } from './compaction.js';
 import { reconcile, replay } from './ledger.js';
 import { listProfiles, loadProfile } from './profile.js';
 import { TraceError } from './prefix.js';
@@ -19,12 +20,18 @@ export interface Command {
   run: (args: Args, io: Io) => number;
 }
 
-const COMMON = [
+export const COMMON = [
   '--profile <id|path>     provider profile (default: generic-explicit; see "warm-prefix profiles")',
   '--session <id>          session to use when the trace file holds several (default: the first)',
   '--alias <from=to>       map a model name in the trace to a model of the profile (repeatable)',
   '--lifetime <id>         use this cache lifetime class for every write',
   '--placement <mode>      anchored (default) or tail; see docs/DESIGN.md',
+  '--output-multiplier <model=x>  scale recorded output tokens on that model (repeatable)',
+  '--tokenizer-ratio <model=x>    scale recorded prompt tokens on that model (repeatable)',
+  '--tier-policy <p>       hard (default): a turn needs its minimum tier; penalty: it pays extra',
+  '--retry-penalty <n>     with --tier-policy penalty: surcharge in thousandths of the turn cost',
+  '--compact-at <tokens>   re-place compactions: compact when a prompt would exceed this (0: never)',
+  '--summary-tokens <n>    with --compact-at: size of each summary (default 4000)',
   '--json                  print machine-readable JSON instead of text',
 ];
 
@@ -47,7 +54,37 @@ export function checkFlags(args: Args, allowed: readonly string[]): void {
   }
 }
 
-const COMMON_FLAGS = ['profile', 'session', 'alias', 'lifetime', 'placement', 'json', 'help'];
+export const COMMON_FLAGS = [
+  'profile',
+  'session',
+  'alias',
+  'lifetime',
+  'placement',
+  'output-multiplier',
+  'tokenizer-ratio',
+  'tier-policy',
+  'retry-penalty',
+  'compact-at',
+  'summary-tokens',
+  'json',
+  'help',
+];
+
+/** Parses repeated model=number flags into a map. */
+export function ratioFlags(args: Args, name: string): Record<string, number> | undefined {
+  const values = args.flags.get(name);
+  if (!values) return undefined;
+  const out: Record<string, number> = {};
+  for (const v of values) {
+    const eq = v.lastIndexOf('=');
+    const x = Number(v.slice(eq + 1));
+    if (eq <= 0 || !Number.isFinite(x) || x < 0) {
+      throw new UsageError(`--${name} expects model=number, got "${v}"`);
+    }
+    out[v.slice(0, eq)] = x;
+  }
+  return out;
+}
 
 export interface Loaded {
   session: Session;
@@ -62,7 +99,7 @@ export function load(args: Args): Loaded {
   if (path === undefined) throw new UsageError('missing trace file');
   const sessions = parseTrace(readFileSync(path, 'utf8'));
   const wanted = flag(args, 'session');
-  const session = wanted === undefined ? sessions[0]! : sessions.find((s) => s.id === wanted);
+  let session = wanted === undefined ? sessions[0]! : sessions.find((s) => s.id === wanted);
   if (!session) {
     throw new TraceError(
       `no session "${String(wanted)}" in ${path}; it holds: ${sessions.map((s) => s.id).join(', ')}`,
@@ -86,6 +123,32 @@ export function load(args: Args): Loaded {
     if (placement !== 'anchored' && placement !== 'tail')
       throw new UsageError('--placement must be anchored or tail');
     assumptions.placement = placement;
+  }
+  const outputMultiplier = ratioFlags(args, 'output-multiplier');
+  if (outputMultiplier) assumptions.outputMultiplier = outputMultiplier;
+  const tokenizerRatio = ratioFlags(args, 'tokenizer-ratio');
+  if (tokenizerRatio) assumptions.tokenizerRatio = tokenizerRatio;
+  const tierPolicy = flag(args, 'tier-policy');
+  if (tierPolicy !== undefined) {
+    if (tierPolicy !== 'hard' && tierPolicy !== 'penalty') {
+      throw new UsageError('--tier-policy must be hard or penalty');
+    }
+    assumptions.tierPolicy = tierPolicy;
+  }
+  if (args.flags.has('retry-penalty')) {
+    const permille = numberFlag(args, 'retry-penalty', 0);
+    if (!Number.isSafeInteger(permille) || permille < 0) {
+      throw new UsageError(
+        '--retry-penalty must be a whole number of thousandths, e.g. 500 for a 50% surcharge',
+      );
+    }
+    assumptions.retryPenaltyPermille = permille;
+  }
+  if (args.flags.has('compact-at')) {
+    session = recompact(session, {
+      thresholdTokens: numberFlag(args, 'compact-at', 0),
+      summaryTokens: numberFlag(args, 'summary-tokens', 4_000),
+    });
   }
   return { session, sessions, profile, assumptions };
 }
@@ -191,7 +254,7 @@ function profilesCommand(args: Args, io: Io): number {
   return 0;
 }
 
-export const commands: Command[] = [
+export const coreCommands: Command[] = [
   {
     name: 'replay',
     usage: 'replay <trace.jsonl> [options]',

@@ -130,9 +130,34 @@ export function cacheStep(
 }
 
 /**
+ * True when a deeper entry `y` makes the shallower entry `x` irrelevant for every later turn:
+ * whenever a later prompt contains x it also contains y, y lives at least as long, and y can be
+ * found whenever x can. `usesX`/`usesY` are futureUses() of the two nodes.
+ */
+function shadows(
+  tree: PrefixTree,
+  p: CacheParams,
+  x: Entry,
+  y: Entry,
+  usesX: number,
+  usesY: number,
+): boolean {
+  if (y.exp < x.exp || y.ttl < x.ttl || !isPrefixOf(tree, x.node, y.node)) return false;
+  if (p.mode === 'automatic') return true;
+  // Under tail placement an entry on the stable boundary is found without the lookback
+  // window, so a deeper entry outside the window does not replace it.
+  if (p.placement === 'tail' && tree.lead[x.node] === 1) return false;
+  return usesX === usesY;
+}
+
+/**
  * Reduces one model's entries to the part that can still change the price of a later turn.
  * `t` is the index of the turn just priced and `nextStart` the start time of turn t + 1.
  * The reduction is exact: it never changes what any later turn costs.
+ *
+ * Expired entries and entries that no later prompt contains are always dropped. With
+ * `shadowing`, an entry shadowed by a deeper one is dropped as well; in explicit mode that is
+ * only exact when every write of the run uses the same lifetime class, so the caller decides.
  */
 export function canonicalize(
   tree: PrefixTree,
@@ -140,6 +165,7 @@ export function canonicalize(
   entries: readonly Entry[],
   nextStart: number,
   t: number,
+  shadowing: boolean,
 ): Entry[] {
   const kept: Entry[] = [];
   const uses: number[] = [];
@@ -158,6 +184,7 @@ export function canonicalize(
     kept.push(node === e.node ? e : { node, exp: e.exp, ttl: e.ttl });
     uses.push(u);
   }
+  const shadow = shadowing || p.mode === 'automatic';
   const out: Entry[] = [];
   for (let i = 0; i < kept.length; i++) {
     const x = kept[i]!;
@@ -165,12 +192,10 @@ export function canonicalize(
     for (let j = 0; j < kept.length && !redundant; j++) {
       if (i === j) continue;
       const y = kept[j]!;
-      if (y.exp < x.exp || y.ttl < x.ttl) continue;
       if (y.node === x.node) {
-        redundant = y.exp > x.exp || y.ttl > x.ttl || j < i;
-      } else if (isPrefixOf(tree, x.node, y.node)) {
-        // A deeper entry that outlives x shadows it when no later prompt contains x without y.
-        redundant = p.mode === 'automatic' || uses[i] === uses[j];
+        redundant = y.exp >= x.exp && y.ttl >= x.ttl && (y.exp > x.exp || y.ttl > x.ttl || j < i);
+      } else if (shadow) {
+        redundant = shadows(tree, p, x, y, uses[i]!, uses[j]!);
       }
     }
     if (!redundant) out.push(x);
@@ -179,7 +204,11 @@ export function canonicalize(
   return out;
 }
 
-/** True when entry list `a` is at least as useful as `b` for every later turn. */
+/**
+ * True when entry list `a` is at least as useful as `b` for every later turn. Only meaningful
+ * for canonical lists of the same turn, and only sound under the conditions stated in
+ * docs/DESIGN.md (reads refresh, one lifetime class per run).
+ */
 export function covers(
   tree: PrefixTree,
   p: CacheParams,
@@ -193,8 +222,7 @@ export function covers(
       if (y.exp < x.exp || y.ttl < x.ttl) continue;
       if (
         y.node === x.node ||
-        (isPrefixOf(tree, x.node, y.node) &&
-          (p.mode === 'automatic' || futureUses(tree, x.node, t) === futureUses(tree, y.node, t)))
+        shadows(tree, p, x, y, futureUses(tree, x.node, t), futureUses(tree, y.node, t))
       ) {
         ok = true;
         break;

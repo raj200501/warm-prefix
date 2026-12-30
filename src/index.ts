@@ -25,3 +25,14 @@ export {
 } from './profile.js';
 export { replay, reprice, reconcile, InfeasibleError } from './ledger.js';
 export type { ReconcileRow, Reconciliation } from './ledger.js';
+export { optimalSchedule, bruteForceSchedule } from './optimal.js';
+export type { Constraints, OptimalSchedule, ScheduleStats, BruteForceResult } from './optimal.js';
+export * from './breakeven.js';
+export * from './keepalive.js';
+export { Rng } from './rng.js';
+export * from './estimator.js';
+export * from './policy.js';
+export * from './compaction.js';
+export * from './synth.js';
+export { renderReport } from './report.js';
+export type { ReportInput, ReportRow } from './report.js';

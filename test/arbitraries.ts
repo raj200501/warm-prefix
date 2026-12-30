@@ -108,7 +108,10 @@ interface Recipe {
 
 const arbRecipe: fc.Arbitrary<Recipe> = fc.record({
   // undefined keeps the whole previous prompt; a number keeps that fraction of it.
-  cut: fc.option(fc.double({ min: 0, max: 1, noNaN: true }), { nil: undefined, freq: 4 }),
+  cut: fc.oneof(
+    { weight: 3, arbitrary: fc.constant(undefined) },
+    { weight: 2, arbitrary: fc.double({ min: 0, max: 1, noNaN: true }) },
+  ),
   append: fc.array(
     fc.record({ hash: fc.integer({ min: 0, max: 5 }), kind: fc.integer({ min: 0, max: 4 }) }),
     {
@@ -120,28 +123,47 @@ const arbRecipe: fc.Arbitrary<Recipe> = fc.record({
   model: fc.nat(),
   minTier: fc.option(fc.integer({ min: 1, max: 3 }), { nil: undefined }),
   outputTokens: fc.constantFrom(0, 1, 250, 4000),
-  lifetime: fc.option(fc.constantFrom('s', 'l'), { nil: undefined, freq: 3 }),
+  lifetime: fc.constantFrom(undefined, 's', 'l'),
 });
 
-/** Builds a session from recipes. With `mixedLifetimes` false every turn uses the default class. */
+/**
+ * Builds a session from recipes. With `mixedLifetimes` false every turn uses the default class.
+ *
+ * Style "random" draws each block's content independently. Style "rewind" derives content from
+ * the block's position with one of two variants, so a prompt that is cut back and extended
+ * again usually reproduces blocks it held before: prefixes leave the prompt and return, which
+ * is the pattern that separates sound state reductions from unsound ones.
+ */
 export function buildSession(
   profile: Profile,
   recipes: readonly Recipe[],
   tokenTable: readonly number[],
   mixedLifetimes: boolean,
+  style: 'random' | 'rewind' = 'random',
 ): Session {
   const maxTier = Math.max(...profile.models.map((m) => m.tier));
   const turns: Turn[] = [];
   let length = 0;
   let clock = 0;
   for (const r of recipes) {
-    const keep = r.cut === undefined ? length : Math.floor(r.cut * (length + 1));
-    const append: Segment[] = r.append.map((s, i) => ({
-      // The first block of a fresh prompt is usually a system block, as in real sessions.
-      kind: keep === 0 && i === 0 && s.kind > 1 ? 'system' : KINDS[s.kind]!,
-      tokens: tokenTable[s.hash]!,
-      hash: `h${String(s.hash)}`,
-    }));
+    const keep = Math.min(r.cut === undefined ? length : Math.floor(r.cut * (length + 1)), length);
+    const append: Segment[] = r.append.map((s, i) => {
+      if (style === 'rewind') {
+        const position = keep + i;
+        const variant = s.hash < 4 ? 0 : 1;
+        return {
+          kind: position === 0 ? 'system' : position === 1 ? 'tools' : KINDS[2 + (position % 3)]!,
+          tokens: tokenTable[(position + 3 * variant) % tokenTable.length]!,
+          hash: `p${String(position)}v${String(variant)}`,
+        };
+      }
+      return {
+        // The first block of a fresh prompt is usually a system block, as in real sessions.
+        kind: keep === 0 && i === 0 && s.kind > 1 ? 'system' : KINDS[s.kind]!,
+        tokens: tokenTable[s.hash]!,
+        hash: `h${String(s.hash)}`,
+      };
+    });
     clock += r.gap;
     const minTier = r.minTier === undefined ? undefined : Math.min(r.minTier, maxTier);
     const feasible = profile.models.filter((m) => minTier === undefined || m.tier >= minTier);
@@ -149,7 +171,7 @@ export function buildSession(
       startMs: clock,
       endMs: clock + r.duration,
       model: feasible[r.model % feasible.length]!.id,
-      keep: Math.min(keep, length),
+      keep,
       append,
       outputTokens: r.outputTokens,
     };
@@ -177,8 +199,19 @@ export const arbInstance = (o: InstanceOptions): fc.Arbitrary<Instance> =>
         anchored: fc.boolean(),
         ratios: fc.array(fc.constantFrom(1, 1, 0.9, 1.15), { minLength: 3, maxLength: 3 }),
         outputs: fc.array(fc.constantFrom(1, 1, 1.3), { minLength: 3, maxLength: 3 }),
-        penalty: fc.option(fc.constantFrom(0, 250, 1000), { nil: undefined }),
-        lifetime: fc.option(fc.constantFrom('s', 'l'), { nil: undefined, freq: 3 }),
+        penalty: fc.constantFrom(undefined, undefined, 0, 250, 1000),
+        // A global lifetime override makes the run single-class again; keep it rare.
+        lifetime: fc.constantFrom(
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          's',
+          'l',
+        ),
+        style: fc.constantFrom<'random' | 'rewind'>('random', 'rewind'),
       })
       .map((r): Instance => {
         const assumptions: Assumptions = {
@@ -198,7 +231,7 @@ export const arbInstance = (o: InstanceOptions): fc.Arbitrary<Instance> =>
         if (o.mixedLifetimes && r.lifetime !== undefined) assumptions.lifetime = r.lifetime;
         return {
           profile,
-          session: buildSession(profile, r.recipes, r.tokenTable, o.mixedLifetimes),
+          session: buildSession(profile, r.recipes, r.tokenTable, o.mixedLifetimes, r.style),
           assumptions,
         };
       }),

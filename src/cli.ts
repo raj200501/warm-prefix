@@ -5,10 +5,14 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, UsageError, type Io } from './args.js';
-import { commands, type Command } from './commands.js';
+import { analysisCommands } from './cli-analysis.js';
+import { toolCommands } from './cli-tools.js';
+import { coreCommands, type Command } from './commands.js';
 import { ProfileError } from './profile.js';
 import { TraceError } from './prefix.js';
 import { InfeasibleError } from './ledger.js';
+
+const commands: Command[] = [...coreCommands, ...analysisCommands, ...toolCommands];
 
 function version(): string {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
