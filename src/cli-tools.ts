@@ -285,11 +285,14 @@ export const toolCommands: Command[] = [
   },
   {
     name: 'import',
-    usage: 'import <log> --format <messages|chat|otel> [--out trace.jsonl]',
+    usage: 'import <log> --format <name> [--out trace.jsonl]',
     summary: 'convert a provider usage log (JSON Lines or JSON) to a trace',
     options: [
       '--format <name>         messages: input_tokens, cache_creation_input_tokens, cache_read_input_tokens',
       '                        chat: prompt_tokens with prompt_tokens_details.cached_tokens',
+      '                        responses: input_tokens with input_tokens_details.cached_tokens',
+      '                        converse: inputTokens, cacheWriteInputTokens, cacheReadInputTokens',
+      '                        generate: usageMetadata with promptTokenCount, cachedContentTokenCount',
       '                        otel: OpenTelemetry GenAI spans (OTLP/JSON export or one span per line)',
       '--session-id <id>       session id for entries that carry none (default imported)',
       '--input-excludes-cache  otel: gen_ai.usage.input_tokens does not include cached tokens',

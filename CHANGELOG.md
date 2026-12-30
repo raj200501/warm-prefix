@@ -30,8 +30,8 @@ First public version.
 - Keep-alive scheduling (`keepAlivePlan`): offline optimum, rent-or-buy with its competitive
   bound, a randomized variant, Bayes-optimal stopping and the choice of lifetime class.
 - Seeded synthetic session generator with three scenario packs.
-- Usage-log import for messages-style usage, chat-completions-style usage and OpenTelemetry
-  GenAI spans.
+- Usage-log import for six shapes: messages-style, chat-completions-style, responses-style,
+  converse-style and generateContent-style usage, and OpenTelemetry GenAI spans.
 - Command line program `warm-prefix`: `replay`, `reconcile`, `optimal`, `regret`, `breakeven`,
   `keepalive`, `synth`, `import`, `report`, `bench`, `profiles`.
 - Self-contained HTML report with cost per turn and a cache-state timeline; keep-alive

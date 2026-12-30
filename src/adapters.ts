@@ -44,7 +44,14 @@ export interface ImportResult {
   rewrites: number;
 }
 
-export const IMPORT_FORMATS = ['messages', 'chat', 'otel'] as const;
+export const IMPORT_FORMATS = [
+  'messages',
+  'chat',
+  'responses',
+  'converse',
+  'generate',
+  'otel',
+] as const;
 export type ImportFormat = (typeof IMPORT_FORMATS)[number];
 
 type Obj = Record<string, unknown>;
@@ -149,8 +156,11 @@ const START_KEYS = [
   'timestamp',
   'created_at',
   'created',
+  'createTime',
+  'create_time',
   'time',
 ] as const;
+const MODEL_KEYS = ['model', 'modelId', 'model_id', 'modelVersion'] as const;
 const END_KEYS = ['endMs', 'end_time', 'ended_at', 'completed_at', 'response_time'] as const;
 const DURATION_KEYS = ['duration_ms', 'durationMs', 'latency_ms', 'latencyMs', 'elapsed_ms'];
 
@@ -161,13 +171,13 @@ interface Located {
 }
 
 /** Finds the usage object of a log entry: at the top level or one wrapper down. */
-function locate(entry: unknown): Located | undefined {
+function locate(entry: unknown, usageKey: string): Located | undefined {
   if (!isObject(entry)) return undefined;
-  if (isObject(entry['usage'])) return { outer: entry, inner: entry, usage: entry['usage'] };
+  if (isObject(entry[usageKey])) return { outer: entry, inner: entry, usage: entry[usageKey] };
   for (const key of WRAPPERS) {
     const inner = entry[key];
-    if (isObject(inner) && isObject(inner['usage'])) {
-      return { outer: entry, inner, usage: inner['usage'] };
+    if (isObject(inner) && isObject(inner[usageKey])) {
+      return { outer: entry, inner, usage: inner[usageKey] };
     }
   }
   return undefined;
@@ -178,7 +188,7 @@ function common(
   usage: Usage,
   where: string,
 ): { record: UsageRecord; id: string | undefined } {
-  const model = first(at.inner, ['model']) ?? first(at.outer, ['model']);
+  const model = first(at.inner, MODEL_KEYS) ?? first(at.outer, MODEL_KEYS);
   if (typeof model !== 'string' || model === '') {
     throw new TraceError(`${where}: no "model" next to the usage object`);
   }
@@ -194,14 +204,21 @@ function common(
     timeOf(at.outer, END_KEYS, `${where}: end time`) ??
     timeOf(at.inner, END_KEYS, `${where}: end time`);
   if (end === undefined) {
-    const d = first(at.outer, DURATION_KEYS) ?? first(at.inner, DURATION_KEYS);
+    // Converse-style responses carry the latency one level down, under "metrics".
+    const metrics = isObject(at.inner['metrics']) ? at.inner['metrics'] : at.outer['metrics'];
+    const d =
+      first(at.outer, DURATION_KEYS) ??
+      first(at.inner, DURATION_KEYS) ??
+      (isObject(metrics) ? first(metrics, DURATION_KEYS) : undefined);
     end = d === undefined ? start : start + tokens(d, `${where}: duration`);
   }
   const record: UsageRecord = { startMs: start, endMs: Math.max(start, end), model, usage };
   const session = first(at.outer, SESSION_KEYS) ?? first(at.inner, SESSION_KEYS);
   if (typeof session === 'string' && session !== '') record.session = session;
   else if (typeof session === 'number') record.session = String(session);
-  const id = first(at.inner, ['id']) ?? first(at.outer, ['request_id', 'requestId', 'id']);
+  const id =
+    first(at.inner, ['id', 'responseId']) ??
+    first(at.outer, ['request_id', 'requestId', 'id', 'responseId']);
   return { record, id: typeof id === 'string' && id !== '' ? id : undefined };
 }
 
@@ -215,6 +232,7 @@ interface Collected {
 function collect(
   text: string,
   convert: (at: Located, where: string) => { record: UsageRecord; id: string | undefined },
+  usageKey = 'usage',
 ): Collected {
   const { entries, where } = parseLog(text);
   const records: UsageRecord[] = [];
@@ -222,7 +240,7 @@ function collect(
   let skipped = 0;
   let merged = 0;
   entries.forEach((entry, i) => {
-    const at = locate(entry);
+    const at = locate(entry, usageKey);
     if (!at) {
       skipped++;
       return;
@@ -287,19 +305,101 @@ export function recordsFromChatLog(text: string): Collected {
     const cached = isObject(details)
       ? tokens(details['cached_tokens'], `${where}: usage.prompt_tokens_details.cached_tokens`)
       : 0;
-    if (cached > prompt) {
-      throw new TraceError(
-        `${where}: cached_tokens (${String(cached)}) exceeds prompt_tokens (${String(prompt)})`,
-      );
-    }
     const usage: Usage = {
-      inputTokens: prompt - cached,
+      inputTokens: splitPrompt(prompt, cached, where, ['prompt_tokens', 'cached_tokens']),
       cacheWriteTokens: 0,
       cacheReadTokens: cached,
       outputTokens: tokens(u['completion_tokens'], `${where}: usage.completion_tokens`),
     };
     return common(at, usage, where);
   });
+}
+
+/** The prompt total and its cached part, as formats that report the whole prompt give them. */
+function splitPrompt(
+  prompt: number,
+  cached: number,
+  where: string,
+  names: [string, string],
+): number {
+  if (cached > prompt) {
+    throw new TraceError(
+      `${where}: ${names[1]} (${String(cached)}) exceeds ${names[0]} (${String(prompt)})`,
+    );
+  }
+  return prompt - cached;
+}
+
+/**
+ * Responses-style usage: `input_tokens` (whole prompt), `input_tokens_details.cached_tokens`
+ * and `output_tokens` (reasoning tokens included). There is no separate cache write count.
+ */
+export function recordsFromResponsesLog(text: string): Collected {
+  return collect(text, (at, where) => {
+    const u = at.usage;
+    const prompt = tokens(u['input_tokens'], `${where}: usage.input_tokens`);
+    const details = u['input_tokens_details'];
+    const cached = isObject(details)
+      ? tokens(details['cached_tokens'], `${where}: usage.input_tokens_details.cached_tokens`)
+      : 0;
+    const usage: Usage = {
+      inputTokens: splitPrompt(prompt, cached, where, ['input_tokens', 'cached_tokens']),
+      cacheWriteTokens: 0,
+      cacheReadTokens: cached,
+      outputTokens: tokens(u['output_tokens'], `${where}: usage.output_tokens`),
+    };
+    return common(at, usage, where);
+  });
+}
+
+/**
+ * Converse-style usage: `inputTokens` (uncached remainder), `cacheWriteInputTokens`,
+ * `cacheReadInputTokens` and `outputTokens`, with the model as `modelId` and the latency
+ * under `metrics.latencyMs`.
+ */
+export function recordsFromConverseLog(text: string): Collected {
+  return collect(text, (at, where) => {
+    const u = at.usage;
+    const usage: Usage = {
+      inputTokens: tokens(u['inputTokens'], `${where}: usage.inputTokens`),
+      cacheWriteTokens: tokens(u['cacheWriteInputTokens'], `${where}: usage.cacheWriteInputTokens`),
+      cacheReadTokens: tokens(u['cacheReadInputTokens'], `${where}: usage.cacheReadInputTokens`),
+      outputTokens: tokens(u['outputTokens'], `${where}: usage.outputTokens`),
+    };
+    return common(at, usage, where);
+  });
+}
+
+/**
+ * generateContent-style usage metadata: `promptTokenCount` (whole prompt),
+ * `cachedContentTokenCount`, and `candidatesTokenCount` plus `thoughtsTokenCount` as output.
+ * The usage object is called `usageMetadata` and the model `modelVersion`.
+ */
+export function recordsFromGenerateLog(text: string): Collected {
+  return collect(
+    text,
+    (at, where) => {
+      const u = at.usage;
+      const prompt = tokens(u['promptTokenCount'], `${where}: usageMetadata.promptTokenCount`);
+      const cached = tokens(
+        u['cachedContentTokenCount'],
+        `${where}: usageMetadata.cachedContentTokenCount`,
+      );
+      const usage: Usage = {
+        inputTokens: splitPrompt(prompt, cached, where, [
+          'promptTokenCount',
+          'cachedContentTokenCount',
+        ]),
+        cacheWriteTokens: 0,
+        cacheReadTokens: cached,
+        outputTokens:
+          tokens(u['candidatesTokenCount'], `${where}: usageMetadata.candidatesTokenCount`) +
+          tokens(u['thoughtsTokenCount'], `${where}: usageMetadata.thoughtsTokenCount`),
+      };
+      return common(at, usage, where);
+    },
+    'usageMetadata',
+  );
 }
 
 interface Span {
@@ -623,12 +723,15 @@ export function importUsageLog(
   format: ImportFormat,
   options: ImportOptions = {},
 ): ImportResult {
-  const collected =
-    format === 'messages'
-      ? recordsFromMessagesLog(text)
-      : format === 'chat'
-        ? recordsFromChatLog(text)
-        : recordsFromOtelSpans(text, options);
+  const readers: Record<ImportFormat, () => Collected> = {
+    messages: () => recordsFromMessagesLog(text),
+    chat: () => recordsFromChatLog(text),
+    responses: () => recordsFromResponsesLog(text),
+    converse: () => recordsFromConverseLog(text),
+    generate: () => recordsFromGenerateLog(text),
+    otel: () => recordsFromOtelSpans(text, options),
+  };
+  const collected = readers[format]();
   if (collected.records.length === 0) {
     throw new TraceError(
       `no model requests found in the log (${String(collected.skipped)} entries without usage); is --format ${format} the right format?`,

@@ -7,6 +7,10 @@
  *   usage-otel.json       the same eight requests as an OTLP/JSON span export, under an
  *                         agent span that carries the aggregate usage
  *   usage-chat.jsonl      the five requests of fx-automatic as chat-completion objects
+ *   usage-responses.jsonl the same five requests as Responses-style objects and stream
+ *                         events, one of them logged twice
+ *   usage-generate.jsonl  the same five requests with generateContent-style usage metadata
+ *   usage-converse.jsonl  the eight requests of fx-explicit with Converse-style usage
  *
  * A usage log has no prompt structure, so the import reconstructs one. The tests check that
  * the reconstruction replays to exactly the usage that was reported.
@@ -229,6 +233,94 @@ describe('chat-completions-style usage log', () => {
       },
     });
     expect(() => importUsageLog(bad, 'chat')).toThrow(/cached_tokens \(101\) exceeds/);
+  });
+});
+
+describe('responses-style usage log', () => {
+  const chat = importUsageLog(read('usage-chat.jsonl'), 'chat', { sessionId: 'fx-automatic' });
+  const result = importUsageLog(read('usage-responses.jsonl'), 'responses', {
+    sessionId: 'fx-automatic',
+  });
+
+  it('reads bare responses and stream events, skips the one without usage, merges the repeat', () => {
+    expect(result.records).toBe(5);
+    expect(result.skipped).toBe(1); // response.created has "usage": null
+    expect(result.merged).toBe(1); // resp_03 was logged twice
+    expect(result.sessions).toEqual(chat.sessions);
+  });
+
+  it('replays to the reported usage under the automatic-cache profile', () => {
+    const r = reconcile(result.sessions[0]!, automatic);
+    expect(r.rows).toHaveLength(5);
+    expect(r.rows.filter((row) => !row.match)).toEqual([]);
+  });
+
+  it('rejects more cached tokens than input tokens', () => {
+    const bad = JSON.stringify({
+      created_at: 1793696400,
+      model: 'syn-auto-large',
+      usage: { input_tokens: 100, input_tokens_details: { cached_tokens: 101 }, output_tokens: 5 },
+    });
+    expect(() => importUsageLog(bad, 'responses')).toThrow(
+      /cached_tokens \(101\) exceeds input_tokens \(100\)/,
+    );
+    // A chat-completions log has no input_tokens: every prompt would be empty.
+    expect(() => importUsageLog(read('usage-chat.jsonl'), 'responses')).toThrow(
+      /request 1 has an empty prompt/,
+    );
+  });
+});
+
+describe('generateContent-style usage log', () => {
+  const chat = importUsageLog(read('usage-chat.jsonl'), 'chat', { sessionId: 'fx-automatic' });
+  const result = importUsageLog(read('usage-generate.jsonl'), 'generate', {
+    sessionId: 'fx-automatic',
+  });
+
+  it('reads usageMetadata, modelVersion and createTime, and counts thoughts as output', () => {
+    expect(result.records).toBe(5);
+    expect(result.skipped).toBe(0);
+    // Same requests as the chat log: 200 + 50, 240 + 60, ... output tokens; zero fields left out.
+    expect(result.sessions).toEqual(chat.sessions);
+    const r = reconcile(result.sessions[0]!, automatic);
+    expect(r.rows.filter((row) => !row.match)).toEqual([]);
+  });
+
+  it('rejects more cached tokens than prompt tokens and entries of another shape', () => {
+    const bad = JSON.stringify({
+      createTime: '2026-11-03T09:00:00Z',
+      modelVersion: 'syn-auto-large',
+      usageMetadata: { promptTokenCount: 10, cachedContentTokenCount: 11, candidatesTokenCount: 1 },
+    });
+    expect(() => importUsageLog(bad, 'generate')).toThrow(
+      /cachedContentTokenCount \(11\) exceeds promptTokenCount \(10\)/,
+    );
+    // The other logs have "usage", not "usageMetadata".
+    expect(() => importUsageLog(read('usage-chat.jsonl'), 'generate')).toThrow(
+      /no model requests found in the log \(5 entries without usage\); is --format generate the right format\?/,
+    );
+  });
+});
+
+describe('converse-style usage log', () => {
+  const messages = importUsageLog(read('usage-messages.jsonl'), 'messages');
+  const result = importUsageLog(read('usage-converse.jsonl'), 'converse');
+
+  it('reads modelId, sessionId, requestId and metrics.latencyMs', () => {
+    expect(result.records).toBe(8);
+    expect(result.skipped).toBe(3);
+    expect(result.merged).toBe(1);
+    expect(result.rewrites).toBe(messages.rewrites);
+    expect(result.sessions).toEqual(messages.sessions);
+    const first = result.sessions[0]!.turns[0]!;
+    expect(first.model).toBe('syn-large');
+    expect(first.endMs - first.startMs).toBe(8000);
+  });
+
+  it('replays to the usage the provider reported, request by request', () => {
+    const r = reconcile(result.sessions[0]!, explicit);
+    expect(r.rows).toHaveLength(8);
+    expect(r.rows.filter((row) => !row.match)).toEqual([]);
   });
 });
 

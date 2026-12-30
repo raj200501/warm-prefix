@@ -213,19 +213,19 @@ writes an HTML report.
 
 ## Commands
 
-| command                                        | what it does                                                                                                    |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `replay <trace>`                               | price a recorded session turn by turn, keep-alive requests included                                             |
-| `reconcile <trace>`                            | compare predicted token usage with the usage the provider reported, turn by turn; exit status 1 on a difference |
-| `optimal <trace>`                              | cheapest model per turn in hindsight                                                                            |
-| `regret <trace>`                               | cost of each online policy relative to the optimum                                                              |
-| `breakeven <switch\|compaction\|fork-spec>`    | turns until a switch, a compaction or a spec worker pays for itself                                             |
-| `keepalive --model <m> --warm <tokens>`        | whether and how long to ping across an idle gap, and which lifetime class to write                              |
-| `synth`                                        | generate synthetic sessions from a seed                                                                         |
-| `import <log> --format <messages\|chat\|otel>` | convert a provider usage log to a trace                                                                         |
-| `report <trace>`                               | self-contained HTML page: cost per turn and cache-state timeline                                                |
-| `bench`                                        | regenerate the experiments below into `bench/results/`                                                          |
-| `profiles`                                     | list the shipped provider profiles                                                                              |
+| command                                     | what it does                                                                                                    |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `replay <trace>`                            | price a recorded session turn by turn, keep-alive requests included                                             |
+| `reconcile <trace>`                         | compare predicted token usage with the usage the provider reported, turn by turn; exit status 1 on a difference |
+| `optimal <trace>`                           | cheapest model per turn in hindsight                                                                            |
+| `regret <trace>`                            | cost of each online policy relative to the optimum                                                              |
+| `breakeven <switch\|compaction\|fork-spec>` | turns until a switch, a compaction or a spec worker pays for itself                                             |
+| `keepalive --model <m> --warm <tokens>`     | whether and how long to ping across an idle gap, and which lifetime class to write                              |
+| `synth`                                     | generate synthetic sessions from a seed                                                                         |
+| `import <log> --format <name>`              | convert a provider usage log to a trace (six formats, below)                                                    |
+| `report <trace>`                            | self-contained HTML page: cost per turn and cache-state timeline                                                |
+| `bench`                                     | regenerate the experiments below into `bench/results/`                                                          |
+| `profiles`                                  | list the shipped provider profiles                                                                              |
 
 Every command takes `--help`; the ones that read a trace take `--profile <id or path>`,
 `--json` and `--alias from=to` (to map the model names in a trace onto a profile). Usage
@@ -248,8 +248,10 @@ wrote trace.jsonl: 8 request(s) in 1 session(s); 3 entries without usage skipped
 session fx-explicit against profile generic-explicit (as of 2026-12-30): 8 of 8 turns with reported usage match
 ```
 
-Three formats are read: messages-style usage (separate cache write and read counts),
-chat-completions-style usage (cached prompt tokens) and OpenTelemetry GenAI spans. A usage log
+Six formats are read: `messages` (separate cache write and read counts), `chat`
+(chat-completions usage with cached prompt tokens), `responses` (input tokens with a cached
+part), `converse` (camel-case counts with cache write and read), `generate`
+(generateContent-style usage metadata) and `otel` (OpenTelemetry GenAI spans). A usage log
 carries sizes, not content, so the prompt structure is reconstructed under four rules listed
 in [docs/TRACE.md](docs/TRACE.md#importing-usage-logs). A trace written by the harness itself
 is always better.
@@ -666,7 +668,6 @@ Not done yet:
 - Keep-alive requests as part of the hindsight search.
 - Entry pruning in replay, so that sessions which only ever append stay linear.
 - Pricing a forked subagent against its parent's cache across sessions.
-- More usage-log formats.
 - Publishing the package to the npm registry.
 
 ## Documentation

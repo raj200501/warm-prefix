@@ -259,7 +259,9 @@ describe('built cli: provider logs', () => {
   it('rejects an unknown format and a log in the wrong format', () => {
     const bad = run('import', join(fixtures, 'usage-chat.jsonl'), '--format', 'csv');
     expect(bad.code).toBe(2);
-    expect(bad.err).toContain('--format must be one of messages, chat, otel');
+    expect(bad.err).toContain(
+      '--format must be one of messages, chat, responses, converse, generate, otel',
+    );
     const wrong = run('import', join(fixtures, 'usage-chat.jsonl'), '--format', 'otel');
     expect(wrong.code).toBe(1);
     expect(wrong.err).toContain('is --format otel the right format?');

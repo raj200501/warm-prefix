@@ -345,10 +345,16 @@ check that it still runs; its numbers are not meant to be read.
 
 ## 12. Usage-log adapters
 
-`src/adapters.ts` reads three log shapes (messages-style usage with separate cache write and
-read counts, chat-completions-style usage with cached prompt tokens, OpenTelemetry GenAI
-spans) into one record per request and builds a trace from the records. The rules are listed
-in `docs/TRACE.md`.
+`src/adapters.ts` reads six log shapes into one record per request and builds a trace from the
+records: messages-style usage with separate cache write and read counts, chat-completions-
+and responses-style usage with a cached part of the prompt, converse-style camel-case counts,
+generateContent-style usage metadata, and OpenTelemetry GenAI spans. The formats differ in
+two things only: whether the input count includes the cached tokens, and whether cache writes
+are reported at all. The rules are listed in `docs/TRACE.md`.
+
+- D28. A format that reports no cache writes (chat, responses, generate) imports with zero
+  written tokens. Under an explicit-breakpoint profile `reconcile` then shows a difference on
+  every turn that wrote; such logs are meant to be read with an automatic-cache profile.
 
 - D20. Reconstruction from usage is append-only by default. A usage log carries sizes, not
   content, so a prompt that did not shrink is taken to be the previous prompt plus new
