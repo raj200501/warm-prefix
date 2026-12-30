@@ -142,8 +142,11 @@ function regretCommand(args: Args, io: Io): number {
   const { session, sessions, profile, assumptions } = load(args);
   const constraints = constraintsOf(args, assumptions);
   const wanted = args.flags.get('policy') ?? [...POLICY_KINDS];
-  const hysteresis = numberFlag(args, 'hysteresis', 0.25);
+  const hysteresis = countFlag(args, 'hysteresis', 0.25);
   const horizon = numberFlag(args, 'horizon', 8);
+  if (!Number.isInteger(horizon) || horizon < 1) {
+    throw new UsageError('--horizon must be a whole number of turns, at least 1');
+  }
   const corpusPath = flag(args, 'corpus');
   const corpus =
     corpusPath === undefined

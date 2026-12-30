@@ -43,8 +43,9 @@ First public version.
   appends replays in linear time (10,000 turns in about 15 ms instead of 2.9 s, E8) with an
   unchanged ledger.
 - An error in the content of a trace, a usage log or a profile file names the file.
-- `--compact-at`, `--summary-tokens` and `--ping-output` refuse a negative value by name; before,
-  one was taken as given.
+- `--compact-at`, `--summary-tokens`, `--ping-output` and `--hysteresis` refuse a negative value
+  by name, and `--horizon` anything but a whole number of turns; before, such a value was taken
+  as given.
 - Prose in what the commands print (summaries, assumptions, totals) breaks at 88 columns, so
   pasted output fits a README code block; tables are as wide as their columns.
 - `pays(question, turns)`: whether a switch, a compaction or a worker on a brief has paid for

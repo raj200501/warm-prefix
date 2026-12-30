@@ -54,6 +54,25 @@ describe('cli: assumption options of replay', () => {
   });
 });
 
+describe('cli: regret options', () => {
+  it.each([
+    [['--horizon', '-4'], '--horizon must be a whole number of turns, at least 1'],
+    [['--horizon', '0'], '--horizon must be a whole number of turns, at least 1'],
+    [['--horizon', '2.5'], '--horizon must be a whole number of turns, at least 1'],
+    [['--hysteresis', '-1'], '--hysteresis must not be negative'],
+  ])('refuses %j', (options, message) => {
+    const r = run('regret', detour, ...options);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain(message);
+  });
+
+  it('takes a horizon and a hysteresis and names them in its output', () => {
+    const r = run('regret', detour, '--horizon', '4', '--hysteresis', '0.5');
+    expect(r.code).toBe(0);
+    expect(flat(r.out)).toContain('break-even: horizon 4 turns, hysteresis 0.5.');
+  });
+});
+
 describe('cli: breakeven options', () => {
   const compaction = [
     'breakeven',
