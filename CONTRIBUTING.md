@@ -24,6 +24,23 @@ npm run bench:smoke
 
 All four run in CI on Node 20 and 22. `npm test` rebuilds `dist/` for the end-to-end tests.
 
+The property tests take their budgets from two environment variables: `WARM_PREFIX_FC_RUNS`
+is the number of cases per property in the ledger and folding tests (default 2,000), and
+`WARM_PREFIX_FC_SCALE` multiplies the budgets of the scheduler, policy, estimator, break-even
+and keep-alive properties (default 1). Before a release, and after a change to the cache
+rules, the scheduler or a closed form, run the suite with more cases:
+
+```bash
+WARM_PREFIX_FC_RUNS=20000 WARM_PREFIX_FC_SCALE=5 npm test
+```
+
+That takes about 45 seconds on four cores, against 15 for the default budgets.
+
+Rare cases matter here. The session in `test/fixtures/policy-equal-read-price.json`, on which
+the break-even search once did not end, turned up once in 360,000 random sessions of the
+policy property. A failing property prints its seed and path; add the case it found as a
+test of its own.
+
 `npm ci` and `npm install` work from the committed lockfile as they are. When a development
 dependency changes, regenerate the lockfile with `npm install --legacy-peer-deps`: the resolver
 of npm 10.9 stops with an internal error on the optional peer dependencies of the test runner.
