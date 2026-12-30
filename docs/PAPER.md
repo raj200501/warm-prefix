@@ -96,7 +96,7 @@ at 1.676 or more and the one that changes it only where the prompt is rewritten 
 more. Among the four, `cache-blind` is the cheapest on this sheet. E7 asks why: given the true length of
 every stretch, the break-even rule is at 1.060 to 1.092 times the optimum, still above
 `cache-blind` for all three kinds of session, so the remaining gap is not an estimation error alone. On the
-`generic-automatic` sheet, where a switch loses less, `cache-blind` and `break-even` are both
+`generic-automatic` sheet, which has no write premium, `cache-blind` and `break-even` are both
 at 1.005 to 1.009.
 
 **When ignoring the cache loses (E1).** Against always using the largest model, routing that
