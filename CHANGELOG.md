@@ -42,3 +42,6 @@ First public version.
 - Replay folds cache entries that a deeper entry makes redundant, so a session that only
   appends replays in linear time (10,000 turns in about 15 ms instead of 2.9 s, E8) with an
   unchanged ledger.
+- The closed-form break-even search (`firstPositive`, behind `breakEven` and `shouldSwitch`)
+  ends on every input: a break-even at or beyond 2^53 turns, where integers can no longer be
+  stepped through one at a time, is reported as never.

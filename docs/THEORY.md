@@ -34,7 +34,10 @@ reduces to: find the smallest integer `N >= 1` with `a*N^2 + b*N + c > 0`.
 
 `firstPositive` solves that from the roots of the quadratic and then settles the answer by
 evaluating the polynomial at the integers next to the root, so floating-point error in the
-square root cannot move the result. `firstPositiveNumeric` is the fallback: it tries
+square root cannot move the result. Each root is computed in the form that does not subtract
+two nearly equal numbers, so the starting point is next to the answer whatever the size of the
+coefficients, and a root at or beyond 2^53, where `N + 1` is no longer a different number from
+`N`, is reported as never. `firstPositiveNumeric` is the fallback: it tries
 `N = 1, 2, ...` in turn. The tests require both to agree with each other and with a turn-by-turn
 simulation of both alternatives.
 

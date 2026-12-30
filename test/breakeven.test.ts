@@ -126,6 +126,59 @@ describe('firstPositive', () => {
     expect(firstPositive({ a: -1, b: 7, c: -12 })).toBeNull(); // positive only on (3, 4)
     expect(firstPositive({ a: -1, b: 7.5, c: -12.5 })).toBe(3); // positive on (2.5, 5)
   });
+
+  it('reports a break-even at or beyond 2^53 turns as never instead of searching for it', () => {
+    // Past 2^53, n + 1 === n: each of these used to loop forever.
+    expect(firstPositive({ a: 0, b: 1, c: -1e16 })).toBeNull();
+    expect(firstPositive({ a: 0, b: 1, c: -(2 ** 53) })).toBeNull();
+    expect(firstPositive({ a: 0.5, b: -1e16, c: -1 })).toBeNull();
+    expect(firstPositive({ a: 1e-3, b: -1e14, c: -5 })).toBeNull();
+    expect(firstPositive({ a: 0, b: 1, c: -(2 ** 53 - 1) })).toBeNull();
+    // The last answers below the limit are still found, exactly.
+    expect(firstPositive({ a: 0, b: 1, c: -(2 ** 52) })).toBe(2 ** 52 + 1);
+    expect(firstPositive({ a: 0, b: 1, c: -(2 ** 53 - 2) })).toBe(Number.MAX_SAFE_INTEGER);
+    // Not a number in, never out.
+    expect(firstPositive({ a: Number.NaN, b: 1, c: 1 })).toBeNull();
+    expect(firstPositive({ a: 1, b: Number.NaN, c: -4 })).toBeNull();
+    expect(firstPositive({ a: 0, b: 1, c: Number.NEGATIVE_INFINITY })).toBeNull();
+  });
+
+  it('finds the sign change next to the root on coefficients up to 1e12', () => {
+    const coefficient = fc.integer({ min: -1e12, max: 1e12 });
+    fc.assert(
+      fc.property(coefficient, coefficient, coefficient, (a2, b2, c) => {
+        const q = { a: a2 / 2, b: b2 / 2, c };
+        const f = (n: number): number => q.a * n * n + q.b * n + q.c;
+        const n = firstPositive(q);
+        if (n === null) {
+          // A convex or a rising linear cost difference turns positive below 2^53 here.
+          expect(q.a > 0 || (q.a === 0 && q.b > 0)).toBe(false);
+          return;
+        }
+        expect(Number.isSafeInteger(n) && n >= 1).toBe(true);
+        expect(f(n)).toBeGreaterThan(0);
+        if (n > 1) expect(f(n - 1)).toBeLessThanOrEqual(0);
+      }),
+      { numRuns: 20_000 * scale },
+    );
+  });
+
+  it('is not thrown off by a linear term that dwarfs the others', () => {
+    // b^2 swallows 4ac, so the textbook formula loses the root. The answer is still the first
+    // integer at which the polynomial, as evaluated, is positive, and it is found at once.
+    for (const q of [
+      { a: 0.5, b: 1e30, c: -1e31 },
+      { a: 0.5, b: 1e20, c: -1e33 },
+      { a: -0.5, b: 1e20, c: -1e33 },
+    ]) {
+      const f = (n: number): number => q.a * n * n + q.b * n + q.c;
+      const n = firstPositive(q)!;
+      expect(f(n)).toBeGreaterThan(0);
+      expect(f(n - 1)).toBeLessThanOrEqual(0);
+      const linearRoot = -q.c / q.b;
+      expect(Math.abs(n - linearRoot)).toBeLessThanOrEqual(1 + 1e-6 * linearRoot);
+    }
+  });
 });
 
 /**

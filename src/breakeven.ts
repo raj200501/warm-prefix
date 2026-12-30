@@ -99,6 +99,10 @@ export function firstPositiveNumeric(f: (n: number) => number, limit = 1_000_000
  * Smallest integer N >= 1 with a*N^2 + b*N + c > 0, from the roots of the quadratic. The
  * floating-point root is only a starting point: the answer is settled by evaluating the
  * polynomial around it, so it is exact whenever the polynomial evaluates exactly.
+ *
+ * The integers around the root are stepped through one at a time, which is possible only
+ * below 2^53. A break-even at or beyond 2^53 turns is reported as never (null), and so is a
+ * polynomial with a coefficient that is not a number.
  */
 export function firstPositive(q: Quadratic): number | null {
   if (evaluate(q, 1) > 0) return 1;
@@ -113,14 +117,16 @@ export function firstPositive(q: Quadratic): number | null {
     if (q.a < 0 && disc <= 0) return null;
     const root = Math.sqrt(Math.max(disc, 0));
     // Convex: positive beyond the larger root. Concave: positive between the two roots.
-    guess = (-q.b + root) / (2 * q.a);
-    if (q.a < 0) last = (-q.b - root) / (2 * q.a);
+    // Each root is taken in the form that does not subtract two nearly equal numbers.
+    guess = q.b > 0 ? (2 * q.c) / (-q.b - root) : (-q.b + root) / (2 * q.a);
+    if (q.a < 0) last = q.b < 0 ? (2 * q.c) / (-q.b + root) : (-q.b - root) / (2 * q.a);
   }
+  if (!(guess < Number.MAX_SAFE_INTEGER)) return null;
   let n = Math.max(2, Math.floor(guess) + 1);
   while (n > 2 && evaluate(q, n - 1) > 0) n--;
   while (evaluate(q, n) <= 0) {
     n++;
-    if (n > last + 1) return null;
+    if (n > last + 1 || n >= Number.MAX_SAFE_INTEGER) return null;
   }
   return n;
 }

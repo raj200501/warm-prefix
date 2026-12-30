@@ -316,7 +316,10 @@ The closed forms and their derivations are in `docs/THEORY.md`. Decisions:
 
 - D15. The break-even answer is an integer number of turns, settled by evaluating the cost
   polynomial at the integers around the real root, so that floating-point error in the root
-  cannot shift it. The numeric fallback (`numeric: true`) searches turn by turn.
+  cannot shift it. The numeric fallback (`numeric: true`) searches turn by turn. A break-even
+  at or beyond 2^53 turns is reported as never: consecutive integers are no longer distinct
+  numbers there, and stepping through them would not end. The numeric fallback has its own
+  limit (one million turns by default) and reports never past it.
 - D16. Keep-alive pings follow a fixed timetable, one every `ttl - margin` (5 s margin by
   default, at most a tenth of the lifetime, at least 1 ms because an entry is dead at its
   expiry instant, R1). The margin makes the guarantees additive: a request that arrives inside
