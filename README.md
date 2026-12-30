@@ -365,15 +365,15 @@ hindsight optimum, because that optimum is a search over models only (see Limita
 
 ## Experiments
 
-All seven experiments are simulations on synthetic sessions under the stated profiles and
+All eight experiments are simulations on synthetic sessions under the stated profiles and
 assumptions. Nothing below was measured against a provider, and no number is a statement about
 any real model. `bench/results/` holds the full tables with the setup of each experiment.
 
 Generated on 2026-12-30 with Node v22.24.0 on linux x64, 4 x Intel(R) Xeon(R) Processor @
 2.10GHz, 16 GB RAM; seed 1. Regenerate everything with `npx warm-prefix bench` (about three
-minutes on that machine, most of it E6), or one experiment with
+and a half minutes on that machine, most of it E6), or one experiment with
 `npx warm-prefix bench --only E1`. E1 to E5 and E7 are deterministic: the same seed gives the
-same tables. The timings in E6 depend on the machine.
+same tables. The timings in E6 and E8 depend on the machine.
 
 ### E1. When cache-blind routing costs more than not routing
 
@@ -548,6 +548,34 @@ the largest mean absolute error of the four estimators in 8 of 9 combinations of
 tier (5.2 turns against 1.7 for the survival curve on the lowest tier of the interactive
 sessions; `bench/results/E7.md` has the table).
 
+### E8. Replay time on sessions that only append
+
+`npx warm-prefix bench --only E8`. One hand-built session per length under `generic-explicit`:
+a system block and a request, then one 10-token block appended per turn, 20 seconds apart and
+never rewritten, so every breakpoint the session has placed is still alive at the end. No real
+session grows like this without compaction; it is the worst case for the simulator, which E6
+does not cover because its sessions compact. "every entry kept" runs the same simulator with
+entry folding switched off, which is how replay worked before. Medians of 5 runs with folding
+and of 3 without, on the machine above.
+
+| placement | turns  | with folding ms | every entry kept ms | entries tracked | live entries reported |
+| --------- | ------ | --------------- | ------------------- | --------------- | --------------------- |
+| anchored  | 1,000  | 1.3             | 29.9                | 2               | 1,001                 |
+| anchored  | 3,000  | 5.7             | 225.6               | 2               | 3,001                 |
+| anchored  | 10,000 | 14.9            | 2,900.9             | 2               | 10,001                |
+| anchored  | 30,000 | 75.5            | not run             | 2               | 30,001                |
+| tail      | 1,000  | 1.3             | 32.5                | 2               | 1,001                 |
+| tail      | 3,000  | 5.3             | 311.5               | 2               | 3,001                 |
+| tail      | 10,000 | 17.3            | 3,411.5             | 2               | 10,001                |
+| tail      | 30,000 | 74.8            | not run             | 2               | 30,001                |
+
+Replaying 10,000 appended turns takes 15 to 17 ms where it took 2.9 to 3.4 seconds. An entry
+that a deeper entry with the same expiry makes redundant is counted instead of tracked (D29
+in [docs/DESIGN.md](docs/DESIGN.md)), and the ledger is the same either way: in the six cases
+where both variants ran, the two ledgers were identical as JSON, cache summaries included.
+With folding the time is close to linear in the length but not quite: 30 times the turns
+took 56 to 57 times as long.
+
 ## Assumptions behind counterfactual pricing
 
 `replay` prices what happened. Every other number (`reprice`, `optimal`, `regret`) prices
@@ -574,7 +602,7 @@ something that did not happen, under assumptions that are printed with each resu
 
 ## Design decisions and trade-offs
 
-The full list, D1 to D25, is in [docs/DESIGN.md](docs/DESIGN.md). The ones that shape the
+The full list, D1 to D29, is in [docs/DESIGN.md](docs/DESIGN.md). The ones that shape the
 results:
 
 - Money is an integer number of picodollars in a `number`, checked against the exact range on
@@ -613,10 +641,11 @@ results:
 - Sessions are priced independently and requests of one session are applied in order of start
   time. A forked subagent reading its parent's cache and requests that overlap in time are
   covered only by the fork-versus-spec break-even.
-- Replaying a session that never rewrites its prompt takes time quadratic in its length,
-  because every earlier entry stays alive. The test suite replays 10,000 such turns in a few
-  seconds, where a generated session of the same length with compactions takes about 30 ms
-  (E6).
+- Replay time grows with the number of cache entries that have to be tracked at once. Entries
+  that a deeper entry makes redundant are folded into it, so a session that only appends
+  replays in time close to linear in its length (E8). A profile that does not refresh on
+  read, or a session with many branches alive at once, still tracks one entry per breakpoint
+  until it expires.
 - A trace imported from a usage log has no content hashes. Edits in the middle of a prompt that
   leave it longer are indistinguishable from appends.
 
@@ -666,7 +695,6 @@ Not done yet:
   recorded profile leaves out.
 - Automatic caching with priced writes, and a second recorded profile that needs it.
 - Keep-alive requests as part of the hindsight search.
-- Entry pruning in replay, so that sessions which only ever append stay linear.
 - Pricing a forked subagent against its parent's cache across sessions.
 - Publishing the package to the npm registry.
 

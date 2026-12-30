@@ -131,6 +131,33 @@ and costs nothing.
 - D8. Requests are applied in order of start time and each sees the entries of all earlier
   requests. Overlapping requests are not modelled.
 
+### Entries the replay tracks
+
+Under R6 a session that only ever appends keeps every breakpoint it has placed alive: each
+request reads the previous prompt and so restarts the lifetime of all of them. Tracking one
+entry per turn makes a request cost time proportional to the number of turns before it, and
+replay quadratic in the length of the session.
+
+- D29. After each request the simulator folds into the entry at the prompt's tail every entry
+  of that model which can no longer be told apart from it: an entry that is a prefix of the
+  tail with fewer tokens, has the same expiry and the same lifetime class, is on exactly the
+  same prompts from this turn on, and is not on the stable boundary (under `tail` placement it
+  must also hold more tokens than the stable boundary, because a read of the boundary alone
+  refreshes what is no larger than it). From then on such an entry is read whenever the tail
+  entry is read and refreshed by the same requests to the same expiry, so it can never again
+  decide a hit, an expiry or the target of a keep-alive. It is not tracked any more, only
+  counted, so that `liveEntries` in the cache summary stays what it was. Nothing is folded in
+  a turn where another entry on the prompt holds as many tokens as the tail entry (the turn
+  appended an empty block), because a keep-alive could then re-read either of the two.
+  The rule is narrower than the scheduler's shadowing (section 6): it asks for an equal expiry
+  where shadowing accepts a later one, and it never folds the stable boundary. That is what
+  keeps it exact with several lifetime classes in one run and with keep-alive requests, where
+  shadowing is not. `test/folding.test.ts` replays random sessions with random keep-alives
+  through the simulator with and without folding and requires identical ledgers, quotes and
+  warm-prefix answers at every step, and it pins each condition with a hand-built session:
+  removing any one condition, or either of the two places where the count of an expired
+  entry is dropped, makes the file fail. `bench/results/E8.md` has the timings.
+
 ## 5. Validation
 
 `test/reference.ts` implements R1-R7 a second time, directly on arrays of segment hashes, with
@@ -339,7 +366,7 @@ were chosen to look like ordinary software-engineering agent sessions, not fitte
 ## 11. Experiments
 
 `warm-prefix bench` regenerates `bench/results/` from a seed. Everything except the timings in
-E6 is deterministic. Each result file states its setup, the command that regenerates it, and
+E6 and E8 is deterministic. Each result file states its setup, the command that regenerates it, and
 the date and machine it was produced on. `--smoke` runs every experiment at a small size to
 check that it still runs; its numbers are not meant to be read.
 
@@ -390,8 +417,9 @@ are reported at all. The rules are listed in `docs/TRACE.md`.
 - Empty blocks: adding zero-token blocks to a session changes no token count and no cost under
   anchored placement. The property holds for padding that is a function of the preceding
   prompt, which is what a real harness produces (an empty tool result is empty every time).
-- Long sessions: a generated 10,000-turn session is replayed inside a time bound, and every
-  ledger total is recomputed with BigInt from token counts and prices.
+- Long sessions: a generated 10,000-turn session and 10,000 turns that only ever append are
+  each replayed inside a time bound of one second, and every ledger total is recomputed with
+  BigInt from token counts and prices.
 - Unknown names: `replay` and `reconcile` reject a model the profile lacks and name the
   profile's models and the alias option. `optimalSchedule` and `regret` assign the profile's
   own models and never read the recorded names, so they need no mapping.

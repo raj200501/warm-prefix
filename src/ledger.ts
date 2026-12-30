@@ -7,6 +7,7 @@ import { addCost, scalePermille, tokenCost, type Pico } from './money.js';
 import {
   buildPrefixTree,
   cumulativeTokens,
+  futureUses,
   isPrefixOf,
   TraceError,
   type PrefixTree,
@@ -227,15 +228,33 @@ export function quoteTurn(px: Pricing, t: number, m: number, entries: readonly E
   };
 }
 
+export interface SimulatorOptions {
+  /**
+   * Fold entries that can no longer change a price into the entry that makes them redundant
+   * (docs/DESIGN.md, D29). On by default; the ledger is the same either way, which is what the
+   * tests use the switch for.
+   */
+  fold?: boolean;
+}
+
 /** Mutable replay state: one entry list per model. Used by replay, reprice and online policies. */
 export class Simulator {
+  /** Entries tracked per model. With folding, redundant ones are counted in `folded` instead. */
   readonly entries: Entry[][];
   readonly turns: TurnCost[] = [];
   readonly keepAlives: KeepAliveCost[] = [];
   private previousModel = -1;
+  /** Per model: node of a tracked entry -> number of entries folded into it. */
+  private readonly folded: Map<number, number>[];
+  private readonly folding: boolean;
 
-  constructor(readonly px: Pricing) {
+  constructor(
+    readonly px: Pricing,
+    options: SimulatorOptions = {},
+  ) {
     this.entries = px.models.map(() => []);
+    this.folded = px.models.map(() => new Map<number, number>());
+    this.folding = (options.fold ?? true) && px.params.mode === 'explicit';
   }
 
   /** Index of the next turn to run. */
@@ -285,9 +304,10 @@ export class Simulator {
       let warm = 0;
       let warmExp = 0;
       let maxExp = 0;
+      const folded = this.folded[m]!;
       for (const e of this.entries[m]!) {
         if (e.exp <= now) continue;
-        live++;
+        live += 1 + (folded.size > 0 ? (folded.get(e.node) ?? 0) : 0);
         if (e.exp > maxExp) maxExp = e.exp;
         const tok = mm.cum[e.node]!;
         if (
@@ -310,6 +330,65 @@ export class Simulator {
     return out;
   }
 
+  /** Drops the fold counts of model m's entries that have expired by `now`. */
+  private forget(m: number, now: number): void {
+    const folded = this.folded[m]!;
+    if (folded.size === 0) return;
+    for (const e of this.entries[m]!) {
+      if (e.exp <= now) folded.delete(e.node);
+    }
+  }
+
+  /**
+   * Folds into the entry at the tail of turn `t` every entry of model m that it makes
+   * redundant: a prefix of it with fewer tokens, the same expiry and lifetime class, on the
+   * same prompts from turn t on, and not on the stable boundary. From then on such an entry is
+   * read and refreshed exactly when the tail entry is, so it can never change a price or an
+   * expiry again; it is only counted. Without this, a session that only appends keeps one
+   * entry per turn alive and replay is quadratic in the number of turns.
+   */
+  private fold(m: number, t: number): void {
+    const list = this.entries[m]!;
+    if (list.length < 2) return;
+    const { tree, params } = this.px;
+    const cum = this.px.models[m]!.cum;
+    const tail = tree.turnTail[t]!;
+    const total = cum[tail]!;
+    let top: Entry | undefined;
+    for (const e of list) {
+      if (e.node === tail) top = e;
+      // Another entry with the same token count on this prompt: a keep-alive could pick
+      // either, so nothing is folded this turn.
+      else if (cum[e.node] === total && isPrefixOf(tree, e.node, tail)) return;
+    }
+    if (top === undefined) return;
+    const uses = futureUses(tree, tail, t - 1);
+    const folded = this.folded[m]!;
+    const kept: Entry[] = [];
+    let gained = 0;
+    for (const x of list) {
+      if (
+        x !== top &&
+        x.exp === top.exp &&
+        x.ttl === top.ttl &&
+        tree.lead[x.node] !== 1 &&
+        isPrefixOf(tree, x.node, tail) &&
+        // Under tail placement a read of the stable boundary alone refreshes what has no
+        // more tokens than it, so such an entry does not always move with the tail entry.
+        (params.placement !== 'tail' || cum[x.node]! > cum[tree.stableAnc[x.node]!]!) &&
+        futureUses(tree, x.node, t - 1) === uses
+      ) {
+        gained += 1 + (folded.get(x.node) ?? 0);
+        folded.delete(x.node);
+      } else {
+        kept.push(x);
+      }
+    }
+    if (gained === 0) return;
+    folded.set(tail, (folded.get(tail) ?? 0) + gained);
+    this.entries[m] = kept;
+  }
+
   runTurn(m: number): TurnCost {
     const t = this.cursor;
     const px = this.px;
@@ -321,7 +400,9 @@ export class Simulator {
         `turn ${String(t)} needs tier ${String(px.session.turns[t]!.minTier)} but "${mm.prices.id}" is tier ${String(mm.prices.tier)}`,
       );
     }
+    this.forget(m, px.times.start[t]!);
     this.entries[m] = q.entries;
+    if (this.folding) this.fold(m, t);
     const tail = px.tree.turnTail[t]!;
     const cost: TurnCost = {
       index: t,
@@ -392,6 +473,7 @@ export class Simulator {
         0,
         px.lifetimeMs[t]!,
       );
+      this.forget(m, atMs);
       this.entries[m] = step.entries;
       for (const e of step.entries) {
         if (e.exp > ka.expiresAtMs && isPrefixOf(px.tree, target, e.node)) ka.expiresAtMs = e.exp;

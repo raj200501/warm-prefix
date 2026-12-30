@@ -23,6 +23,8 @@ export interface PrefixTree {
   readonly segTokens: Float64Array;
   /** 1 when the node belongs to a leading run of system/tools segments, so it can be a stable boundary. */
   readonly lead: Uint8Array;
+  /** Deepest node of the leading system/tools run on the path to the node, 0 if there is none. */
+  readonly stableAnc: Int32Array;
   /** Euler tour interval; a is an ancestor-or-self of b iff tin[a] <= tin[b] && tout[b] <= tout[a]. */
   readonly tin: Int32Array;
   readonly tout: Int32Array;
@@ -141,6 +143,7 @@ export function buildPrefixTree(turns: readonly Turn[]): PrefixTree {
     depth: Int32Array.from(depth),
     segTokens: Float64Array.from(segTokens),
     lead: Uint8Array.from(lead, (b, v) => (b && v !== 0 ? 1 : 0)),
+    stableAnc: Int32Array.from(stableAnc),
     tin,
     tout,
     turnTail,

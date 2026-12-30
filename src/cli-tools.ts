@@ -317,7 +317,7 @@ export const toolCommands: Command[] = [
   {
     name: 'bench',
     usage: 'bench [--smoke] [--only E1,E2] [--seed <n>] [--out <dir>]',
-    summary: 'regenerate the experiments E1-E7 into bench/results',
+    summary: 'regenerate the experiments E1-E8 into bench/results',
     options: [
       '--smoke                 small sizes: checks that every experiment runs (about 10 s)',
       `--only <ids>            comma-separated subset of ${EXPERIMENT_IDS.join(', ')}`,

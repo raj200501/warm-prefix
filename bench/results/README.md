@@ -14,3 +14,4 @@ Generated on 2026-12-30 with Node v22.24.0 on linux x64, 4 x Intel(R) Xeon(R) Pr
 | [E5](E5.md) | Sensitivity to write premium, read price and output multiplier | 9.2 |
 | [E6](E6.md) | Scheduler runtime and memory against trace length and model count | 150.1 |
 | [E7](E7.md) | What the remaining-turns estimate is worth to the break-even rule | 6.6 |
+| [E8](E8.md) | Replay time on sessions that only append | 21.7 |

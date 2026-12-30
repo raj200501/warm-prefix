@@ -1,7 +1,7 @@
 /**
- * Experiments E1-E7. Everything is a simulation on synthetic sessions under the stated
+ * Experiments E1-E8. Everything is a simulation on synthetic sessions under the stated
  * profiles; `warm-prefix bench` regenerates every number from a seed. The only values that
- * depend on the machine are the timings of E6.
+ * depend on the machine are the timings of E6 and E8.
  */
 import { cpus, totalmem } from 'node:os';
 import {
@@ -26,7 +26,7 @@ import {
   posteriorRemaining,
   remainingRunLengths,
 } from './estimator.js';
-import { replay } from './ledger.js';
+import { modelIndexOf, prepare, replay, Simulator } from './ledger.js';
 import { toUsd } from './money.js';
 import { optimalSchedule } from './optimal.js';
 import {
@@ -45,6 +45,7 @@ import { Rng } from './rng.js';
 import { SCENARIOS, synthesize, type ScenarioName, type ScenarioParams } from './synth.js';
 import {
   PROFILE_SCHEMA,
+  TRACE_SCHEMA,
   type Assumptions,
   type Ledger,
   type ModelPrices,
@@ -1086,6 +1087,131 @@ function e7(o: BenchOptions): Omit<ExperimentResult, 'seconds'> {
   };
 }
 
+/* ----------------------------------------------------------------------- E8 */
+
+/** A session that never rewrites its prompt: a system block, a request, then one block a turn. */
+function appendOnlySession(turns: number): Session {
+  return {
+    schema: TRACE_SCHEMA,
+    id: `append-only-${String(turns)}`,
+    turns: Array.from({ length: turns }, (_, i) => ({
+      startMs: i * 20_000,
+      endMs: i * 20_000 + 5_000,
+      model: 'syn-large',
+      keep: i === 0 ? 0 : i + 1,
+      append:
+        i === 0
+          ? [
+              { kind: 'system' as const, tokens: 4_000, hash: 'system' },
+              { kind: 'user' as const, tokens: 500, hash: 'request' },
+            ]
+          : [{ kind: 'tool_result' as const, tokens: 10, hash: `result-${String(i)}` }],
+      outputTokens: 30,
+    })),
+  };
+}
+
+function e8(o: BenchOptions): Omit<ExperimentResult, 'seconds'> {
+  const lengths = o.smoke ? [300, 1_000] : [1_000, 3_000, 10_000, 30_000];
+  // Keeping every entry is quadratic in the number of turns; it is timed up to this length.
+  const keptLimit = o.smoke ? 1_000 : 10_000;
+  const repeats = { folded: 5, kept: 3 };
+  const profile = loadProfile('generic-explicit');
+  const placements = ['anchored', 'tail'] as const;
+  const run = (session: Session, assumptions: Assumptions, fold: boolean) => {
+    const samples: number[] = [];
+    let ledger: Ledger | undefined;
+    let tracked = 0;
+    for (let k = 0; k < (fold ? repeats.folded : repeats.kept); k++) {
+      const start = performance.now();
+      const px = prepare(session, profile, assumptions);
+      const sim = new Simulator(px, { fold });
+      for (const turn of session.turns) sim.runTurn(modelIndexOf(px, turn.model));
+      ledger = sim.ledger();
+      samples.push(performance.now() - start);
+      tracked = sim.entries.reduce((sum, list) => sum + list.length, 0);
+    }
+    return { ms: median(samples), ledger: ledger!, tracked };
+  };
+  // Warm up both code paths before timing.
+  for (const placement of placements) {
+    run(appendOnlySession(o.smoke ? 300 : 3_000), { placement }, true);
+    run(appendOnlySession(300), { placement }, false);
+  }
+  const rows: (string | number)[][] = [];
+  const findings: string[] = [];
+  let compared = 0;
+  let equal = 0;
+  for (const placement of placements) {
+    const foldedMs = new Map<number, number>();
+    for (const turns of lengths) {
+      const session = appendOnlySession(turns);
+      const folded = run(session, { placement }, true);
+      foldedMs.set(turns, folded.ms);
+      const kept = turns <= keptLimit ? run(session, { placement }, false) : undefined;
+      let same = 'not run';
+      if (kept !== undefined) {
+        compared++;
+        const identical = JSON.stringify(kept.ledger) === JSON.stringify(folded.ledger);
+        if (identical) equal++;
+        same = identical ? 'yes' : 'NO';
+      }
+      const last = folded.ledger.turns[turns - 1]!;
+      rows.push([
+        placement,
+        turns,
+        folded.ms.toFixed(1),
+        kept === undefined ? 'not run' : kept.ms.toFixed(1),
+        kept === undefined ? 'n/a' : (kept.ms / folded.ms).toFixed(1),
+        folded.tracked,
+        kept === undefined ? 'not run' : kept.tracked,
+        last.cacheAfter[0]!.liveEntries,
+        same,
+      ]);
+      if (kept !== undefined && turns === keptLimit) {
+        findings.push(
+          `${String(turns)} turns, ${placement} placement: ${folded.ms.toFixed(1)} ms with folding, ${kept.ms.toFixed(1)} ms with every entry kept (${(kept.ms / folded.ms).toFixed(0)} times as long).`,
+        );
+      }
+    }
+    const first = lengths[0]!;
+    const final = lengths[lengths.length - 1]!;
+    findings.push(
+      `${placement} placement, with folding: ${String(final / first)} times the turns (${String(first)} to ${String(final)}) take ${(foldedMs.get(final)! / foldedMs.get(first)!).toFixed(1)} times as long.`,
+    );
+  }
+  findings.push(
+    `The ledger with folding is identical to the ledger with every entry kept in ${String(equal)} of the ${String(compared)} cases where both ran (compared as JSON, cache summaries included).`,
+  );
+  return {
+    id: 'E8',
+    title: 'Replay time on sessions that only append',
+    setup: [
+      'One hand-built session per length: a 4,000-token system block and a 500-token request, then one 10-token block appended per turn, 20 seconds apart, every turn on syn-large under generic-explicit with its 5-minute lifetime. Nothing is ever rewritten, so every breakpoint the session has placed is still alive at the end. No real session grows like this without compaction; it is the worst case for the simulator, which E6 does not cover because its sessions compact.',
+      '"with folding" is what replay() does: an entry that a deeper entry of the same expiry makes redundant is counted instead of tracked (docs/DESIGN.md, D29). "every entry kept" runs the same simulator with folding switched off, which is how replay worked before.',
+      `Times are the median of ${String(repeats.folded)} runs with folding and of ${String(repeats.kept)} with every entry kept, on this machine, and include building the prefix tree and the ledger. "entries tracked" is the size of the simulator's entry lists after the last turn; "live entries reported" is the count in the ledger's cache summary of the last turn, which folding must not change.`,
+    ],
+    tables: [
+      {
+        caption: 'Replay of append-only sessions under generic-explicit',
+        header: [
+          'placement',
+          'turns',
+          'with folding ms',
+          'every entry kept ms',
+          'ratio',
+          'entries tracked',
+          'entries tracked, kept',
+          'live entries reported',
+          'same ledger',
+        ],
+        rows,
+      },
+    ],
+    findings,
+  };
+}
+
 const EXPERIMENTS: Record<string, (o: BenchOptions) => Omit<ExperimentResult, 'seconds'>> = {
   E1: e1,
   E2: e2,
@@ -1094,6 +1220,7 @@ const EXPERIMENTS: Record<string, (o: BenchOptions) => Omit<ExperimentResult, 's
   E5: e5,
   E6: e6,
   E7: e7,
+  E8: e8,
 };
 
 export const EXPERIMENT_IDS = Object.keys(EXPERIMENTS);

@@ -517,10 +517,19 @@ describe('very long sessions', () => {
     expect(replay(again, explicit).totals).toEqual(ledger.totals);
   });
 
-  it('replays 10,000 turns that only ever append, with every cent accounted for', () => {
+  it('replays 10,000 turns that only ever append in well under a second, every cent accounted for', () => {
     const s = long(10_000, 7);
+    replay(long(200, 7), explicit); // warm up the code path before timing
+    const started = performance.now();
     const ledger = replay(s, explicit);
+    const elapsed = performance.now() - started;
+    // Without entry folding this took more than two seconds: one live entry per turn.
+    expect(elapsed).toBeLessThan(1000);
     expect(ledger.turns).toHaveLength(10_000);
+    // Every breakpoint the session placed on the large model is still alive at the end.
+    expect(ledger.turns[9_999]!.cacheAfter.find((c) => c.model === 'syn-large')!.liveEntries).toBe(
+      10_000 - 103 + 1,
+    );
     expect(BigInt(ledger.totals.total)).toBe(bigTotal(ledger, explicit));
     expect(ledger.totals.total).toBe(ledger.turns.reduce((n, c) => n + c.total, 0));
     // 103 detours to the medium model and back: 206 switches.
