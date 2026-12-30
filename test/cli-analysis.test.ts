@@ -1,7 +1,7 @@
 /**
  * The commands beyond replay and reconcile, driven in-process through `main`.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -295,6 +295,73 @@ describe('cli: breakeven', () => {
     expect(flat.out).toContain(
       'compacting 117000 tokens of history to 117000 on syn-large: never pays after the compaction',
     );
+  });
+
+  it('names the cheaper side as the break-even does, also past the exact money range', () => {
+    // A price sheet with a twin of syn-large that is one picodollar per output token cheaper:
+    // the break-even lies more than a billion turns out, where each side has cost over
+    // $70 million and the two costs print as the same number.
+    const sheet = JSON.parse(
+      readFileSync(new URL('../profiles/generic-explicit.json', import.meta.url), 'utf8'),
+    ) as { id: string; models: { id: string; output: number }[] };
+    const large = sheet.models.find((m) => m.id === 'syn-large')!;
+    sheet.id = 'near-twins';
+    sheet.models.push({ ...large, id: 'syn-large-twin', output: large.output - 1 });
+    const twins = join(dir, 'near-twins.json');
+    writeFileSync(twins, JSON.stringify(sheet));
+    const cheaperAt = (out: string, turns: number): string | undefined =>
+      out
+        .split('\n')
+        .find((line) => line.trimStart().startsWith(`${turns.toLocaleString('en-US')} `))
+        ?.trim()
+        .split(/\s{2,}/)
+        .at(-1);
+    const breakEvenOf = (out: string): number => Number(/from turn (\d+)/.exec(out)?.[1]);
+
+    const sw = run(
+      'breakeven',
+      'switch',
+      '--profile',
+      twins,
+      '--from',
+      'syn-large',
+      '--to',
+      'syn-large-twin',
+      '--prompt',
+      '100000',
+      '--output',
+      '500',
+    );
+    expect(sw.code).toBe(0);
+    expect(breakEvenOf(sw.out)).toBe(1_150_000_001);
+    expect(cheaperAt(sw.out, 1_150_000_000)).toBe('syn-large');
+    expect(cheaperAt(sw.out, 1_150_000_001)).toBe('syn-large-twin');
+
+    const fork = run(
+      'breakeven',
+      'fork-spec',
+      '--profile',
+      twins,
+      '--parent',
+      'syn-large',
+      '--child',
+      'syn-large-twin',
+      '--parent-prompt',
+      '99700',
+      '--task',
+      '300',
+      '--spec',
+      '2000',
+      '--child-system',
+      '98000',
+      '--output',
+      '500',
+    );
+    expect(fork.code).toBe(0);
+    const turns = breakEvenOf(fork.out);
+    expect(turns).toBeGreaterThan(1_000_000_000);
+    expect(cheaperAt(fork.out, turns - 1)).toBe('fork');
+    expect(cheaperAt(fork.out, turns)).toBe('brief');
   });
 
   it('asks for the kind and the required options', () => {

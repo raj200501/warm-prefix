@@ -42,6 +42,10 @@ First public version.
 - Replay folds cache entries that a deeper entry makes redundant, so a session that only
   appends replays in linear time (10,000 turns in about 15 ms instead of 2.9 s, E8) with an
   unchanged ledger.
+- `pays(question, turns)`: whether a switch, a compaction or a worker on a brief has paid for
+  itself after a number of turns, from the same cost difference as `breakEven`. The
+  `breakeven` tables use it to name the cheaper side, so the column agrees with the break-even
+  also where both costs are past the exact money range.
 - The closed-form break-even search (`firstPositive`, behind `breakEven` and `shouldSwitch`)
   ends on every input: a break-even at or beyond 2^53 turns, where integers can no longer be
   stepped through one at a time, is reported as never. The break-even policies reach such

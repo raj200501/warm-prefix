@@ -8,6 +8,7 @@ import {
   compactionBreakEven,
   forkCost,
   forkSpecBreakEven,
+  pays,
   ratesOf,
   runCost,
   specCost,
@@ -265,7 +266,8 @@ function breakevenCommand(args: Args, io: Io): number {
     const rows = sampleTurns(result.turns).map((n): Cell[] => {
       const stay = run(from.rates, state.current.warmTokens, n);
       const go = run(to.rates, candidate.warmTokens, n);
-      return [n, usd(stay, 6), usd(go, 6), go < stay ? to.id : from.id];
+      const ahead = pays({ kind: 'switch', state, candidate }, n) ? to.id : from.id;
+      return [n, usd(stay, 6), usd(go, 6), ahead];
     });
     if (args.flags.has('json')) {
       io.out(JSON.stringify({ kind, ...result, state, candidate }, null, 2));
@@ -360,7 +362,8 @@ function breakevenCommand(args: Args, io: Io): number {
         sampleTurns(result.turns).map((n) => {
           const f = forkCost(state, n);
           const s = specCost(state, n);
-          return [n, usd(f, 6), usd(s, 6), s < f ? 'brief' : 'fork'];
+          const ahead = pays({ kind: 'fork-spec', state }, n) ? 'brief' : 'fork';
+          return [n, usd(f, 6), usd(s, 6), ahead];
         }),
       ),
     );

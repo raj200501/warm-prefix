@@ -13,6 +13,7 @@ import {
   forkCost,
   forkSpecBreakEven,
   loadProfile,
+  pays,
   ratesOf,
   reprice,
   runCost,
@@ -724,5 +725,156 @@ describe('a switch between models that cost the same per turn', () => {
     expect(decision.breakEvenTurns).toBeNull();
     // The numeric fallback agrees within its own limit.
     expect(switchBreakEven(state, candidate, { numeric: true, limit: 10_000 }).turns).toBeNull();
+  });
+});
+
+describe('which side is ahead after a number of turns', () => {
+  const ids = explicit.models.map((m) => m.id);
+  const ratesFor = (id: string): ReturnType<typeof ratesOf> =>
+    ratesOf(
+      explicit.models.find((m) => m.id === id)!,
+      explicit.cache,
+    );
+  const question = (
+    current: string,
+    candidate: string,
+    prompt: number,
+    growth: number,
+    output: number,
+    warm: number,
+    candidateWarm: number,
+  ): {
+    kind: 'switch';
+    state: Parameters<typeof switchBreakEven>[0];
+    candidate: Parameters<typeof switchBreakEven>[1];
+  } => ({
+    kind: 'switch',
+    state: {
+      promptTokens: prompt,
+      growthPerTurn: growth,
+      outputPerTurn: output,
+      current: { rates: ratesFor(current), warmTokens: Math.min(warm, prompt) },
+    },
+    candidate: { rates: ratesFor(candidate), warmTokens: Math.min(candidateWarm, prompt) },
+  });
+  const states = [
+    fc.constantFrom(...ids),
+    fc.constantFrom(...ids),
+    fc.integer({ min: 1, max: 100_000 }),
+    fc.integer({ min: 0, max: 2_000 }),
+    fc.integer({ min: 0, max: 3_000 }),
+    fc.integer({ min: 0, max: 100_000 }),
+    fc.integer({ min: 0, max: 100_000 }),
+  ] as const;
+
+  it('is the comparison of the two costs wherever both are exact', () => {
+    fc.assert(
+      fc.property(...states, fc.integer({ min: 1, max: 200 }), (...args) => {
+        const turns = args[7];
+        const q = question(args[0], args[1], args[2], args[3], args[4], args[5], args[6]);
+        const cost = (rates: ReturnType<typeof ratesOf>, warmTokens: number): number =>
+          runCost(
+            rates,
+            {
+              promptTokens: q.state.promptTokens,
+              warmTokens,
+              growthPerTurn: q.state.growthPerTurn,
+              outputPerTurn: q.state.outputPerTurn,
+            },
+            turns,
+          );
+        const stay = cost(q.state.current.rates, q.state.current.warmTokens);
+        const go = cost(q.candidate.rates, q.candidate.warmTokens);
+        expect(Number.isSafeInteger(stay) && Number.isSafeInteger(go)).toBe(true);
+        expect(pays(q, turns)).toBe(go < stay);
+      }),
+      { numRuns: 500 * scale },
+    );
+  });
+
+  it('agrees with breakEven on the turn it reports and on the turn before', () => {
+    fc.assert(
+      fc.property(...states, (...args) => {
+        const q = question(args[0], args[1], args[2], args[3], args[4], args[5], args[6]);
+        const turns = breakEven(q).turns;
+        if (turns === null) {
+          expect(pays(q, 1)).toBe(false);
+          return;
+        }
+        expect(pays(q, turns)).toBe(true);
+        if (turns > 1) expect(pays(q, turns - 1)).toBe(false);
+      }),
+      { numRuns: 500 * scale },
+    );
+  });
+
+  it('tells two costs apart that are the same number once each has been rounded', () => {
+    // Two price sheets one picodollar per output token apart. Moving costs $0.575 once and
+    // saves 500 picodollars a turn, so it has paid after 1,150,000,000 turns. Each side has
+    // cost about $71.9 million by then, where neighbouring numbers are 8,192 picodollars apart.
+    const large = ratesFor('syn-large');
+    const twin = { ...large, output: large.output - 1 };
+    const q = {
+      kind: 'switch' as const,
+      state: {
+        promptTokens: 100_000,
+        growthPerTurn: 0,
+        outputPerTurn: 500,
+        current: { rates: large, warmTokens: 100_000 },
+      },
+      candidate: { rates: twin, warmTokens: 0 },
+    };
+    expect(breakEven(q).turns).toBe(1_150_000_001);
+    const cost = (rates: typeof large, warmTokens: number, turns: number): number =>
+      runCost(
+        rates,
+        { promptTokens: 100_000, warmTokens, growthPerTurn: 0, outputPerTurn: 500 },
+        turns,
+      );
+    expect(cost(twin, 0, 1_150_000_001) < cost(large, 100_000, 1_150_000_001)).toBe(false);
+    expect(pays(q, 1_150_000_000)).toBe(false);
+    expect(pays(q, 1_150_000_001)).toBe(true);
+  });
+
+  it('answers for a compaction and for a worker on a brief as breakEven does', () => {
+    const rates = ratesFor('syn-large');
+    const compaction = {
+      kind: 'compaction' as const,
+      state: {
+        rates,
+        promptTokens: 123_000,
+        stableTokens: 3_000,
+        summaryTokens: 4_000,
+        instructionTokens: 500,
+      },
+    };
+    expect(breakEven(compaction).turns).toBe(4);
+    expect([1, 2, 3, 4, 5].map((n) => pays(compaction, n))).toEqual([
+      false,
+      false,
+      false,
+      true,
+      true,
+    ]);
+    const spawn = {
+      kind: 'fork-spec' as const,
+      state: {
+        parent: rates,
+        child: ratesFor('syn-small'),
+        parentPromptTokens: 60_000,
+        taskTokens: 300,
+        specTokens: 1_200,
+        childSystemTokens: 3_000,
+        childSystemWarm: false,
+        growthPerTurn: 1_500,
+        outputPerTurn: 600,
+      },
+    };
+    const turns = breakEven(spawn).turns;
+    expect(turns).not.toBeNull();
+    for (let n = 1; n <= 12; n++) {
+      expect(pays(spawn, n)).toBe(specCost(spawn.state, n) < forkCost(spawn.state, n));
+      expect(pays(spawn, n)).toBe(n >= (turns ?? Infinity));
+    }
   });
 });

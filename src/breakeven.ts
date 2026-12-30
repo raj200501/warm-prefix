@@ -316,12 +316,11 @@ export function compactionBreakEven(
   options: BreakEvenOptions = {},
 ): CompactionBreakEven {
   const terms = compactionTerms(s);
-  const q: Quadratic = {
-    a: 0,
-    b: terms.savingPerTurn,
-    c: -terms.savingPerTurn - terms.oneTimeCost,
-  };
-  return { ...solve(q, options), ...terms };
+  return { ...solve(compactionDifference(terms), options), ...terms };
+}
+
+function compactionDifference(terms: { oneTimeCost: number; savingPerTurn: number }): Quadratic {
+  return { a: 0, b: terms.savingPerTurn, c: -terms.savingPerTurn - terms.oneTimeCost };
 }
 
 /* ------------------------------------------------------------ fork or spec */
@@ -379,14 +378,17 @@ function specRun(s: SpawnState): Run {
  * long one (the whole parent prompt is re-read on every turn).
  */
 export function forkSpecBreakEven(s: SpawnState, options: BreakEvenOptions = {}): BreakEven {
+  return solve(forkSpecDifference(s), options);
+}
+
+function forkSpecDifference(s: SpawnState): Quadratic {
   const fork = runPolynomial(s.parent, forkRun(s));
   const spec = runPolynomial(s.child, specRun(s));
-  const q: Quadratic = {
+  return {
     a: fork.a - spec.a,
     b: fork.b - spec.b,
     c: fork.c - spec.c - s.parent.output * s.specTokens,
   };
-  return solve(q, options);
 }
 
 /** One entry point for the three break-even questions. */
@@ -403,5 +405,30 @@ export function breakEven(question: BreakEvenQuestion, options: BreakEvenOptions
       return compactionBreakEven(question.state, options);
     case 'fork-spec':
       return forkSpecBreakEven(question.state, options);
+  }
+}
+
+/**
+ * Whether the decision of a break-even question has paid for itself after `turns` turns: the
+ * switch is cheaper than staying, the compaction has earned back its cost, the worker on a
+ * brief is cheaper than the fork.
+ *
+ * This is the sign of the cost difference whose first positive turn `breakEven` reports, so the
+ * two agree at every horizon. Comparing the two costs themselves gives the same answer while
+ * both are exact; past that each is rounded on its own and two costs a few picodollars apart
+ * can come out as the same number.
+ */
+export function pays(question: BreakEvenQuestion, turns: number): boolean {
+  return evaluate(difference(question), turns) > 0;
+}
+
+function difference(question: BreakEvenQuestion): Quadratic {
+  switch (question.kind) {
+    case 'switch':
+      return switchDifference(question.state, question.candidate);
+    case 'compaction':
+      return compactionDifference(compactionTerms(question.state));
+    case 'fork-spec':
+      return forkSpecDifference(question.state);
   }
 }
