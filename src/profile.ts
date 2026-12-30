@@ -169,7 +169,13 @@ export function loadProfile(idOrPath: string): Profile {
       `no profile "${idOrPath}"; shipped profiles are: ${shipped.join(', ')} (or pass a path to a JSON file)`,
     );
   }
-  return parseProfile(text);
+  try {
+    return parseProfile(text);
+  } catch (err) {
+    // What is wrong with a profile file is reported with the name it was asked for by.
+    if (err instanceof ProfileError) throw new ProfileError(`${idOrPath}: ${err.message}`);
+    throw err;
+  }
 }
 
 export function findModel(profile: Profile, id: string): ModelPrices {

@@ -22,6 +22,7 @@ import {
   flag,
   load,
   countFlag,
+  inFile,
   numberFlag,
   type Command,
 } from './commands.js';
@@ -144,7 +145,10 @@ function regretCommand(args: Args, io: Io): number {
   const hysteresis = numberFlag(args, 'hysteresis', 0.25);
   const horizon = numberFlag(args, 'horizon', 8);
   const corpusPath = flag(args, 'corpus');
-  const corpus = corpusPath === undefined ? sessions : parseTrace(readFileSync(corpusPath, 'utf8'));
+  const corpus =
+    corpusPath === undefined
+      ? sessions
+      : inFile(corpusPath, () => parseTrace(readFileSync(corpusPath, 'utf8')));
   const curve = fitSurvival(
     corpus,
     profile.models.map((m) => m.tier),

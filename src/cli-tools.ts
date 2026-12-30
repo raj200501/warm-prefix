@@ -19,6 +19,7 @@ import {
   COMMON,
   COMMON_FLAGS,
   flag,
+  inFile,
   load,
   numberFlag,
   type Command,
@@ -80,10 +81,12 @@ function importCommand(args: Args, io: Io): number {
     throw new UsageError(`--format must be one of ${IMPORT_FORMATS.join(', ')}`);
   }
   const sessionId = flag(args, 'session-id');
-  const result = importUsageLog(readFileSync(path, 'utf8'), format as ImportFormat, {
-    ...(sessionId === undefined ? {} : { sessionId }),
-    inputIncludesCache: !args.flags.has('input-excludes-cache'),
-  });
+  const result = inFile(path, () =>
+    importUsageLog(readFileSync(path, 'utf8'), format as ImportFormat, {
+      ...(sessionId === undefined ? {} : { sessionId }),
+      inputIncludesCache: !args.flags.has('input-excludes-cache'),
+    }),
+  );
   const text = serializeTrace(result.sessions);
   const summary =
     `${String(result.records)} request(s) in ${String(result.sessions.length)} session(s); ` +

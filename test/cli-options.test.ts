@@ -2,6 +2,9 @@
  * Options that the other command-line tests do not exercise: each one changes what it is
  * documented to change, and a value that makes no sense is refused by name.
  */
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { main } from '../src/cli.js';
 
@@ -152,5 +155,34 @@ describe('cli: import options', () => {
     expect(excluded).toHaveLength(8);
     expect(prompt(included[0])).toBe(3_400);
     expect(prompt(excluded[0])).toBe(6_800);
+  });
+});
+
+describe('cli: an error in a file names the file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'warm-prefix-files-'));
+  const file = (name: string, text: string): string => {
+    const path = join(dir, name);
+    writeFileSync(path, text);
+    return path;
+  };
+  const empty = file('empty.jsonl', '');
+  const broken = file('broken.jsonl', '{"type":"session"');
+  const profile = file('not-a-profile.json', '{}');
+
+  it.each([
+    ['replay', [empty], 'holds no session header'],
+    ['optimal', [broken], 'line 1'],
+    ['regret', [detour, '--corpus', broken], 'line 1'],
+    ['import', [empty, '--format', 'messages'], 'the log is empty'],
+    ['import', [broken, '--format', 'messages'], 'not valid JSON'],
+    ['replay', [detour, '--profile', profile], 'profile schema must be'],
+    ['keepalive', ['--model', 'syn-large', '--warm', '1000', '--profile', profile], 'schema'],
+  ])('%s %j', (command, rest, what) => {
+    const r = run(command, ...rest);
+    const path = rest.find((part) => part.startsWith(dir)) ?? '';
+    expect(r.code).toBe(1);
+    expect(r.err.split('\n')).toHaveLength(1);
+    expect(r.err).toContain(`error: ${path}: `);
+    expect(r.err).toContain(what);
   });
 });

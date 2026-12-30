@@ -100,11 +100,21 @@ export interface Loaded {
   assumptions: Assumptions;
 }
 
+/** Runs `read` on a file; what it finds wrong with the content is reported with the file's name. */
+export function inFile<T>(path: string, read: () => T): T {
+  try {
+    return read();
+  } catch (err) {
+    if (err instanceof TraceError) throw new TraceError(`${path}: ${err.message}`);
+    throw err;
+  }
+}
+
 /** Reads the trace named by the first positional argument and the options every command shares. */
 export function load(args: Args): Loaded {
   const path = args.positional[0];
   if (path === undefined) throw new UsageError('missing trace file');
-  const sessions = parseTrace(readFileSync(path, 'utf8'));
+  const sessions = inFile(path, () => parseTrace(readFileSync(path, 'utf8')));
   const wanted = flag(args, 'session');
   let session = wanted === undefined ? sessions[0]! : sessions.find((s) => s.id === wanted);
   if (!session) {

@@ -91,7 +91,7 @@ describe('built cli: basics', () => {
     const bad = run('replay', broken);
     expect(bad.code).toBe(1);
     expect(bad.out).toBe('');
-    expect(bad.err).toMatch(/^error: line 3: not valid JSON/);
+    expect(bad.err.startsWith(`error: ${broken}: line 3: not valid JSON`)).toBe(true);
     expect(bad.err.trim().split('\n')).toHaveLength(1);
 
     const missing = run('replay', join(dir, 'nowhere.jsonl'));
@@ -103,7 +103,7 @@ describe('built cli: basics', () => {
     expect(run('replay', empty)).toEqual({
       code: 1,
       out: '',
-      err: 'error: trace holds no session header\n',
+      err: `error: ${empty}: trace holds no session header\n`,
     });
 
     const model = run('replay', detour, '--profile', 'generic-automatic');
