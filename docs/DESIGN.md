@@ -428,6 +428,10 @@ are reported at all. The rules are listed in `docs/TRACE.md`.
 - Long sessions: a generated 10,000-turn session and 10,000 turns that only ever append are
   each replayed inside a time bound of one second, and every ledger total is recomputed with
   BigInt from token counts and prices.
+- Termination: no function of the library searches without a bound. The closed-form
+  break-even search (D15) is tested on polynomials whose leading terms are rounding residues,
+  where the roots lie anywhere up to far beyond 2^53, and on the session that first showed
+  the case (`test/fixtures/policy-equal-read-price.json`), which every policy has to finish.
 - Unknown names: `replay` and `reconcile` reject a model the profile lacks and name the
   profile's models and the alias option. `optimalSchedule` and `regret` assign the profile's
   own models and never read the recorded names, so they need no mapping.

@@ -279,7 +279,22 @@ describe('cli: breakeven', () => {
       '--prompt',
       '60000',
     );
-    expect(sw.out).toContain('cheaper never');
+    expect(sw.out).toContain('never cheaper (closed-form)');
+    const flat = run(
+      'breakeven',
+      'compaction',
+      '--model',
+      'syn-large',
+      '--prompt',
+      '120000',
+      '--stable',
+      '3000',
+      '--summary',
+      '117000',
+    );
+    expect(flat.out).toContain(
+      'compacting 117000 tokens of history to 117000 on syn-large: never pays after the compaction',
+    );
   });
 
   it('asks for the kind and the required options', () => {

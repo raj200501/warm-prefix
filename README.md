@@ -610,6 +610,13 @@ results:
   remove the ceiling at a large constant cost in the scheduler.
 - One function prices a turn. Replay, the scheduler, the policies and the keep-alive simulator
   all call it, so they cannot disagree about a rule.
+- The ledger is integer arithmetic; the closed forms are not. `shouldSwitch`, `breakEven` and
+  `keepAlivePlan` work in floating point on estimates (mean growth and output per turn, a gap
+  distribution). A break-even is settled by evaluating the cost polynomial at the integers
+  next to its root, and one at or beyond 2^53 turns is reported as never. The costs that
+  `breakeven` prints for a horizon are exact while they stay inside the money range above.
+  Past it they are rounded, and the column that names the cheaper side, which compares
+  them, can disagree with the break-even on the rows next to it.
 - A read restarts the lifetime of every entry inside the prefix read, not only of the entry
   that matched. This makes "a warmer cache never costs more" true, which the scheduler's
   pruning needs; it can overstate the life of a shallow entry the request did not mark.

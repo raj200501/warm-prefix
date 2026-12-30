@@ -202,8 +202,13 @@ function modelRates(profile: Profile, args: Args, name: string): { id: string; r
   return { id, rates: ratesOf(findModel(profile, id), profile.cache, flag(args, 'lifetime')) };
 }
 
-const turnsText = (n: number | null): string =>
-  n === null ? 'never' : n === 1 ? 'from the first turn' : `from turn ${String(n)}`;
+/** "cheaper from turn 3", "cheaper from the first turn" or "never cheaper". */
+const turnsText = (verb: string, n: number | null): string =>
+  n === null
+    ? `never ${verb}`
+    : n === 1
+      ? `${verb} from the first turn`
+      : `${verb} from turn ${String(n)}`;
 
 function sampleTurns(breakEven: number | null): number[] {
   const set = new Set([1, 2, 5, 10, 20, 50]);
@@ -270,7 +275,7 @@ function breakevenCommand(args: Args, io: Io): number {
     io.out(
       `switching ${from.id} -> ${to.id} with a ${String(prompt)}-token prompt ` +
         `(${String(state.current.warmTokens)} warm on ${from.id}, ${String(candidate.warmTokens)} on ${to.id}): ` +
-        `cheaper ${turnsText(result.turns)} (${result.method})`,
+        `${turnsText('cheaper', result.turns)} (${result.method})`,
     );
     io.out('');
     io.out(table(['turns', `stay on ${from.id}`, `move to ${to.id}`, 'cheaper'], rows));
@@ -305,7 +310,7 @@ function breakevenCommand(args: Args, io: Io): number {
     io.out(header);
     io.out(
       `compacting ${String(state.promptTokens - state.stableTokens)} tokens of history to ${String(state.summaryTokens)} on ${model.id}: ` +
-        `pays ${turnsText(result.turns)} after the compaction (${result.method})`,
+        `${turnsText('pays', result.turns)} after the compaction (${result.method})`,
     );
     io.out(
       `one-time cost ${usd(result.oneTimeCost, 6)}, then ${usd(result.savingPerTurn, 6)} saved per turn`,
@@ -346,7 +351,7 @@ function breakevenCommand(args: Args, io: Io): number {
     io.out(header);
     io.out(
       `a worker on a written brief (${child.id}) instead of a fork of the ${String(state.parentPromptTokens)}-token parent (${parent.id}): ` +
-        `cheaper ${turnsText(result.turns)} (${result.method})`,
+        `${turnsText('cheaper', result.turns)} (${result.method})`,
     );
     io.out('');
     io.out(

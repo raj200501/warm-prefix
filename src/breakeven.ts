@@ -75,7 +75,10 @@ export function runCost(r: Rates, run: Run, turns: number): number {
 }
 
 export interface BreakEven {
-  /** Smallest integer N >= 1 at which the decision pays, or null if it never does. */
+  /**
+   * Smallest integer N >= 1 at which the decision pays; null if it never does, or not before
+   * 2^53 turns (closed form) or the search limit (numeric).
+   */
   turns: number | null;
   method: 'closed-form' | 'numeric';
 }
@@ -180,7 +183,7 @@ export interface SwitchDecision {
   savings: number;
   /** What the candidate's first turn costs beyond a turn on a cache as warm as the current one. */
   rewarmCost: number;
-  /** Smallest number of remaining turns at which switching is cheaper, null if never. */
+  /** Smallest number of remaining turns at which switching is cheaper; null if never, or not before 2^53. */
   breakEvenTurns: number | null;
 }
 
