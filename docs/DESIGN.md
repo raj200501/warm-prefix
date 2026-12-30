@@ -486,3 +486,10 @@ one line whatever its length.
 A message about the content of a file starts with the path of the file, and a usage error
 names the option it is about. A count of tokens or turns that is negative is refused, not
 passed on to the arithmetic.
+
+The results figure of the README is a file of the repository, `docs/figures/regret.svg`, drawn
+by `bench/figure.mjs` from `bench/results/E2.json` with no dependency. It prints the committed
+ratios beside the marks and says on its face that the sessions are synthetic.
+`test/figure.test.ts` compares the file with what the script draws, so the figure cannot lag
+behind the results it shows. The same test compares the table of `docs/PAPER.md` with that
+result file; the report cites only sources that were opened when it was written.

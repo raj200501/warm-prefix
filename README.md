@@ -735,6 +735,11 @@ Not done yet:
 - Keep-alive requests as part of the hindsight search.
 - Pricing a forked subagent against its parent's cache across sessions.
 - Publishing the package to the npm registry.
+- Running the 300-seed sweep of the property tests described in
+  [CONTRIBUTING.md](CONTRIBUTING.md) to the end, and pinning whatever it finds.
+- A systematic pass over very large inputs and over every option of `synth`, `report` and
+  `bench` with values that make no sense, as `test/cli-options.test.ts` does for the other
+  commands.
 
 ## Documentation
 
