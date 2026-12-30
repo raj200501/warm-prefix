@@ -38,3 +38,22 @@ jobs:
       - run: npm run demo
       # Exits non-zero unless the replayed trace equals the bill the mock provider charged.
       - run: npm run harness
+
+  properties:
+    # The property tests with five to ten times the cases of the default run. Rare inputs are
+    # where the cache rules and the closed forms have gone wrong before; the time limit turns
+    # a search that does not end into a failure.
+    name: property tests, more cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+        env:
+          WARM_PREFIX_FC_RUNS: '20000'
+          WARM_PREFIX_FC_SCALE: '5'

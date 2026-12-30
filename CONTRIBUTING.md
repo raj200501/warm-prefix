@@ -34,7 +34,8 @@ rules, the scheduler or a closed form, run the suite with more cases:
 WARM_PREFIX_FC_RUNS=20000 WARM_PREFIX_FC_SCALE=5 npm test
 ```
 
-That takes about 45 seconds on four cores, against 15 for the default budgets.
+That takes about 45 seconds on four cores, against 15 for the default budgets. CI runs it on
+every push as a second job, with a time limit.
 
 Rare cases matter here. The session in `test/fixtures/policy-equal-read-price.json`, on which
 the break-even search once did not end, turned up once in 360,000 random sessions of the
