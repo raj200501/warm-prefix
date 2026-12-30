@@ -370,8 +370,8 @@ assumptions. Nothing below was measured against a provider, and no number is a s
 any real model. `bench/results/` holds the full tables with the setup of each experiment.
 
 Generated on 2026-12-30 with Node v22.24.0 on linux x64, 4 x Intel(R) Xeon(R) Processor @
-2.10GHz, 16 GB RAM; seed 1. Regenerate everything with `npx warm-prefix bench` (about three
-and a half minutes on that machine, most of it E6), or one experiment with
+2.10GHz, 16 GB RAM; seed 1. Regenerate everything with `npx warm-prefix bench` (a little
+over three minutes on that machine, most of it E6), or one experiment with
 `npx warm-prefix bench --only E1`. E1 to E5 and E7 are deterministic: the same seed gives the
 same tables. The timings in E6 and E8 depend on the machine.
 
@@ -501,17 +501,17 @@ still saves 26%.
 
 | turns  | models | search    | replay ms | optimum ms | peak states |
 | ------ | ------ | --------- | --------- | ---------- | ----------- |
-| 1,023  | 2      | exact     | 7.6       | 19         | 13          |
-| 1,023  | 3      | exact     | 2.1       | 120        | 157         |
-| 1,023  | 4      | exact     | 3.4       | 3,850      | 5,115       |
-| 1,023  | 5      | exact     | 2.0       | 75,965     | 62,624      |
-| 1,023  | 5      | width 256 | 2.8       | 1,769      | 253         |
-| 10,242 | 2      | exact     | 26.7      | 235        | 14          |
-| 10,242 | 3      | exact     | 34.4      | 1,737      | 198         |
-| 10,242 | 5      | width 256 | 28.3      | 19,507     | 256         |
+| 1,023  | 2      | exact     | 7.1       | 25         | 13          |
+| 1,023  | 3      | exact     | 3.2       | 141        | 157         |
+| 1,023  | 4      | exact     | 4.0       | 4,026      | 5,115       |
+| 1,023  | 5      | exact     | 4.6       | 76,908     | 62,624      |
+| 1,023  | 5      | width 256 | 4.2       | 1,657      | 253         |
+| 10,242 | 2      | exact     | 24.9      | 212        | 14          |
+| 10,242 | 3      | exact     | 44.3      | 1,523      | 198         |
+| 10,242 | 5      | width 256 | 26.7      | 17,857     | 256         |
 
-Replaying 10,242 turns takes 27 to 34 ms. The exact search is linear in the session length and
-grows steeply with the number of models whose caches can be warm at once: five models take 76
+Replaying 10,242 turns takes 25 to 44 ms. The exact search is linear in the session length and
+grows steeply with the number of models whose caches can be warm at once: five models take 77
 seconds for 1,023 turns. `optimalSchedule` with `maxStates` keeps the cheapest states per turn
 instead; at width 256 it returned the exact optimum on every length where both ran, which is
 an observation on these sessions, not a guarantee.

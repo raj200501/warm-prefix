@@ -677,5 +677,5 @@
     "generic-automatic, implementation: lowest regret is cache-blind at 1.008 x the optimum; always-frontier is at 3.274 x.",
     "generic-automatic, mission: lowest regret is cache-blind at 1.005 x the optimum; always-frontier is at 4.529 x."
   ],
-  "seconds": 6.678735001
+  "seconds": 6.169829269999999
 }

@@ -38,6 +38,9 @@ of npm 10.9 stops with an internal error on the optional peer dependencies of th
   implementation the property tests compare against, and with a line in `docs/DESIGN.md`.
 - A bug fix starts with a test that fails without it.
 - Closed forms are tested against the simulator; the scheduler is tested against brute force.
+- A shortcut in the simulator or the scheduler (entry folding, state reduction) is tested
+  against the same code without it or against brute force. A new one comes with a hand-built
+  session for each condition of its rule, in which dropping the condition changes a result.
 - No number goes into the README unless a command in this repository prints it. State the
   command, and for experiments the date and the machine. Results that are weak or unexpected
   are reported as they are.

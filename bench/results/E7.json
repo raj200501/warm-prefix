@@ -258,5 +258,5 @@
     "The Bayesian estimate, which uses no other sessions, is below the survival curve fitted on a corpus in 6 of 9 rows; where it is behind, the largest gap is 5.4 points (generic-narrow, implementation).",
     "A smaller estimation error does not order the policies: the same Bayesian estimate has the largest mean absolute error of the four estimators in 8 of the 9 rows of the second table."
   ],
-  "seconds": 6.59632996
+  "seconds": 6.430552233000002
 }

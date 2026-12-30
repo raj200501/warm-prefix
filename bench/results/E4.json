@@ -202,5 +202,5 @@
     "Pareto, min 30 s, alpha 1.1, 2,000 tokens written: 1h is cheaper by 21.2%.",
     "bimodal: 80% ~45 s, 20% ~40 min (empirical), 2,000 tokens written: 1h is cheaper by 78.4%."
   ],
-  "seconds": 0.2052953460000008
+  "seconds": 0.184167581
 }

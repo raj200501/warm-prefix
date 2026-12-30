@@ -171,5 +171,5 @@
     "bimodal: 80% ~45 s, 20% ~40 min (empirical): Bayes limit 37 saves 24.9% against never pinging; rent-or-buy 10.1%.",
     "Worst-case guarantees: 1.954 for rent-or-buy and 1.542 for the randomized rule; no sampled gap exceeded them."
   ],
-  "seconds": 0.19841000799999892
+  "seconds": 0.20787029699999998
 }

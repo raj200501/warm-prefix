@@ -390,5 +390,5 @@
     "At a 0.10 read fraction and a 3x price gap, cache-blind routing stays below all-frontier through turn 200 (ratio 0.895 at the end).",
     "At a 0.10 read fraction and a 5x price gap, cache-blind routing stays below all-frontier through turn 200 (ratio 0.816 at the end)."
   ],
-  "seconds": 6.742825635
+  "seconds": 6.109667192000001
 }
