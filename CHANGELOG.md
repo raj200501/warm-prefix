@@ -44,4 +44,5 @@ First public version.
   unchanged ledger.
 - The closed-form break-even search (`firstPositive`, behind `breakEven` and `shouldSwitch`)
   ends on every input: a break-even at or beyond 2^53 turns, where integers can no longer be
-  stepped through one at a time, is reported as never.
+  stepped through one at a time, is reported as never. The break-even policies reach such
+  input when two models read at the same price per recorded token.

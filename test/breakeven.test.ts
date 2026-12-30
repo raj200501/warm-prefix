@@ -667,3 +667,33 @@ describe('the worked example of docs/THEORY.md, section 2', () => {
     expect(firstSwitch(0)).toBe(13);
   });
 });
+
+describe('a switch between models that cost the same per turn', () => {
+  // 23 price units at one token per token against 20 units at 1.15 tokens per token: on a
+  // prompt that neither grows nor produces output, a turn costs the same on both in exact
+  // arithmetic. In floating point the difference is a rounding residue, +6e-8 picodollars
+  // per turn against a cold start of 4.1 millidollars, which puts the break-even about 7e16
+  // turns out, past 2^53.
+  const rates = (units: number): { read: number; write: number; output: number } => ({
+    read: units * 10_000,
+    write: units * 125_000,
+    output: units * 500_000,
+  });
+  const state = {
+    promptTokens: 1_548,
+    growthPerTurn: 0,
+    outputPerTurn: 0,
+    current: { rates: rates(23), warmTokens: 1_548 },
+  };
+  const candidate = { rates: rates(20), warmTokens: 0, tokenizerRatio: 1.15 };
+
+  it('is reported as never paying instead of being searched for', () => {
+    expect(switchBreakEven(state, candidate)).toEqual({ turns: null, method: 'closed-form' });
+    expect(breakEven({ kind: 'switch', state, candidate }).turns).toBeNull();
+    const decision = shouldSwitch(state, candidate, { remainingTurns: 1_000 });
+    expect(decision.switch).toBe(false);
+    expect(decision.breakEvenTurns).toBeNull();
+    // The numeric fallback agrees within its own limit.
+    expect(switchBreakEven(state, candidate, { numeric: true, limit: 10_000 }).turns).toBeNull();
+  });
+});

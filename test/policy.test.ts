@@ -3,6 +3,7 @@
  * and all of them for the properties any online policy must have (feasible choices, priced
  * like reprice, never better than the hindsight optimum, no use of later turns).
  */
+import { readFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -26,7 +27,7 @@ import {
   TRACE_SCHEMA,
 } from '../src/index.js';
 import type { Policy, Session, Turn } from '../src/index.js';
-import { arbInstance } from './arbitraries.js';
+import { arbInstance, type Instance } from './arbitraries.js';
 
 const explicit = loadProfile('generic-explicit');
 const scale = Number(process.env['WARM_PREFIX_FC_SCALE'] ?? '1');
@@ -198,6 +199,38 @@ describe('policies on a hand-built session', () => {
     });
     expect(soft.assignment).toEqual(rep(S, 16));
     expect(soft.ledger.totals.penalty).toBeGreaterThan(0);
+  });
+});
+
+describe('two models that read at the same price per recorded token', () => {
+  // m1 reads at 200,000 with 0.9 tokens per recorded token, m2 at 180,000 with one. The
+  // quadratic term of their cost difference is zero in exact arithmetic and a rounding residue
+  // in floating point, which puts a root of the break-even polynomial at 4.5e18 turns. The
+  // closed-form search used to step through the integers there, which does not end past 2^53.
+  // The instance is the one the property test below found with seed 236.
+  const instance = JSON.parse(
+    readFileSync(new URL('./fixtures/policy-equal-read-price.json', import.meta.url), 'utf8'),
+  ) as Instance;
+
+  it('lets every policy finish, priced like reprice and never below the optimum', () => {
+    const { profile, session, assumptions } = instance;
+    const best = optimalSchedule(session, profile, assumptions).total;
+    const curve = fitSurvival([session], [1, 2, 3]);
+    const policies = [
+      alwaysFrontier,
+      cacheBlind,
+      compactionOnly,
+      breakEvenPolicy(4, 0.25),
+      breakEvenSurvivalPolicy(curve, 0),
+      makePolicy({ kind: 'break-even-bayes' }),
+    ];
+    for (const p of policies) {
+      const run = runPolicy(session, p, profile, assumptions);
+      expect(run.ledger.totals.total).toBe(
+        reprice(session, run.assignment, profile, assumptions).totals.total,
+      );
+      expect(run.ledger.totals.total).toBeGreaterThanOrEqual(best);
+    }
   });
 });
 
