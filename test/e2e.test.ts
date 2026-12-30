@@ -294,4 +294,35 @@ describe('built cli: experiments and examples', () => {
     expect(r.stderr).toBe('');
     expect(r.stdout).toMatch(/optimum/i);
   });
+
+  it('runs the mock harness: its live bill, the replayed trace and the shipped trace agree', () => {
+    const out = join(dir, 'harness.jsonl');
+    const r = spawnSync(process.execPath, [join(root, 'examples', 'harness.mjs'), '--out', out], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('identical on every request and ping');
+    expect(r.stdout).toMatch(/35\/35 +turns match/);
+    expect(r.stdout).not.toContain('DIFFERS');
+    // The run is deterministic, and examples/traces/harness.jsonl is its trace.
+    const shipped = join(root, 'examples', 'traces', 'harness.jsonl');
+    expect(readFileSync(out, 'utf8')).toBe(readFileSync(shipped, 'utf8'));
+
+    // The command line program reads the pings back and prices them.
+    const replayed = run('replay', shipped, '--json');
+    expect(replayed.code).toBe(0);
+    const ledger = JSON.parse(replayed.out) as {
+      keepAlives: { model: string; total: number }[];
+      totals: { total: number; keepAlive: number };
+    };
+    expect(ledger.keepAlives).toHaveLength(16);
+    expect(ledger.totals.keepAlive).toBe(ledger.keepAlives.reduce((n, k) => n + k.total, 0));
+    expect(r.stdout).toContain(`$${(ledger.totals.total / 1e12).toFixed(4)}`);
+    const table = run('replay', shipped, '--all');
+    expect(table.out).toContain('+ keep-alive $0.5214 (16 pings)');
+    expect(table.out.split('\n').filter((l) => /^ +ping syn-/.test(l))).toHaveLength(16);
+    expect(run('reconcile', shipped).out).toContain('35 of 35 turns with reported usage match');
+  });
 });

@@ -213,7 +213,7 @@ writes an HTML report.
 
 | command                                        | what it does                                                                                                    |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `replay <trace>`                               | price a recorded session turn by turn                                                                           |
+| `replay <trace>`                               | price a recorded session turn by turn, keep-alive requests included                                             |
 | `reconcile <trace>`                            | compare predicted token usage with the usage the provider reported, turn by turn; exit status 1 on a difference |
 | `optimal <trace>`                              | cheapest model per turn in hindsight                                                                            |
 | `regret <trace>`                               | cost of each online policy relative to the optimum                                                              |
@@ -318,6 +318,46 @@ console.log(plan.rule, plan.pings, plan.competitiveRatio); // rent-or-buy 10 1.9
 Costs are integers in picodollars (1e-12 USD); `formatUsd` prints them. `replay`, `reprice`,
 `optimalSchedule`, `regret`, `shouldSwitch`, `keepAlivePlan` and `breakEven` take plain
 objects and return plain objects; nothing reads the clock, the network or the environment.
+
+### In a harness loop
+
+`examples/harness.mjs` is a mock agent harness on a scripted coding task. Before each request
+it asks `shouldSwitch` whether the steps it can see ahead pay for a move to the cheaper model;
+when it leaves a model it will come back to, when a tool runs longer than the cache lifetime,
+and when the user steps away, it asks `keepAlivePlan` which pings to send. The provider is a
+small emulation of explicit caching inside the example, written from the rules without the
+library. The harness sums what that provider bills, writes a trace with its pings, and replays
+it:
+
+```bash
+npm run harness
+```
+
+```text
+  #     time  step                                  model          read    write     cost  decision
+ 21    3m50s  edit scripts/migrate_config.py        syn-medium   59,620    2,050  $0.0125  stay: syn-large would cost $0.2321 more over 2 turns
+      ping syn-large at 5m47s: read 37,420, $0.0187 (kept for the return from syn-medium)
+      ping syn-medium at 8m45s: read 61,670, $0.0062 (tool runs 6m20s)
+ 22   10m21s  read the test log                     syn-medium   61,670    4,600  $0.0128  stay: syn-large would cost $0.1960 more over 1 turn
+ 23   10m26s  diagnose two failing tests            syn-large    37,420   29,130  $0.2283  needs judgement
+ 24   10m43s  fix src/config/loader.py              syn-medium   66,270    2,480  $0.0132  switch: saves $0.0730 over 3 turns; 1 ping to keep syn-large warm
+```
+
+```text
+live bill (provider usage x price sheet)         $2.2179  35 requests, 16 keep-alive pings ($0.5214)
+replay of the trace this run wrote               $2.2179  identical on every request and ping
+reconcile against the reported usage               35/35  turns match
+same routing without keep-alive pings            $2.8635
+every turn on syn-large, no pings                $3.4857
+hindsight optimum over models, no pings          $2.8116  6 switches
+```
+
+The replay prices all 35 requests and 16 pings exactly as the mock provider billed them; the
+example exits with an error if it ever does not. In this session the pings matter more than the
+routing: moving the mechanical steps to the medium model takes the bill from $3.4857 to
+$2.8635, and keeping caches alive takes it to $2.2179, although the ten pings sent while the
+user was away for 95 minutes ($0.3835) bought nothing. The run with pings is cheaper than the
+hindsight optimum, because that optimum is a search over models only (see Limitations).
 
 ## Experiments
 
@@ -492,11 +532,13 @@ something that did not happen, under assumptions that are printed with each resu
 - Prices and cache rules are those of the profile on its as-of date. Batch discounts, priority
   tiers, regional multipliers and rate limits are not modelled.
 - The hindsight optimum knows the whole session in advance. It is a lower bound for the given
-  transcript, not a policy.
+  transcript over assignments of models to turns, not a policy.
+- Keep-alive requests recorded in a trace are priced by `replay` and sent as recorded by
+  `reprice`. The optimum and the policies choose models only and run without them.
 
 ## Design decisions and trade-offs
 
-The full list, D1 to D24, is in [docs/DESIGN.md](docs/DESIGN.md). The ones that shape the
+The full list, D1 to D25, is in [docs/DESIGN.md](docs/DESIGN.md). The ones that shape the
 results:
 
 - Money is an integer number of picodollars in a `number`, checked against the exact range on
@@ -530,6 +572,8 @@ results:
   model would have needed more turns, or failed, is not modelled.
 - Automatic caching is modelled without a write premium, and prices that depend on prompt
   length are not modelled. The recorded profile therefore leaves out one current model.
+- The hindsight optimum does not search over keep-alive requests. A harness that pings can
+  cost less than it, as the harness example does ($2.2179 against $2.8116).
 - Sessions are priced independently and requests of one session are applied in order of start
   time. A forked subagent reading its parent's cache and requests that overlap in time are
   covered only by the fork-versus-spec break-even.
@@ -585,6 +629,7 @@ Not done yet:
 - Prices that depend on prompt length (long-context rates), and with them the model the
   recorded profile leaves out.
 - Automatic caching with priced writes, and a second recorded profile that needs it.
+- Keep-alive requests as part of the hindsight search.
 - Entry pruning in replay, so that sessions which only ever append stay linear.
 - Pricing a forked subagent against its parent's cache across sessions.
 - More usage-log formats.

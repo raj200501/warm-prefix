@@ -102,5 +102,8 @@ export function recompact(session: Session, rule: CompactionRule): Session {
       compactions,
     },
   };
-  return { ...session, meta, turns };
+  const out: Session = { ...session, meta, turns };
+  // Recorded keep-alives name recorded turn positions, which the rewrite changes: drop them.
+  delete out.keepAlives;
+  return out;
 }

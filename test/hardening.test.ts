@@ -90,7 +90,7 @@ describe('malformed traces', () => {
     ['{"type":"turn"', 'line 2: not valid JSON'],
     ['null', 'line 2: expected a JSON object'],
     ['"turn"', 'line 2: expected a JSON object'],
-    ['{}', '"type" must be "session" or "turn"'],
+    ['{}', '"type" must be "session", "turn" or "ping"'],
     [line({ append: 'none' }), 'needs either "segments" or "keep" and "append"'],
     [line({ append: [null] }), 'append[0] must be an object'],
     [line({ append: [{ kind: 'user', tokens: 5 }] }), 'append[0].hash must be a non-empty string'],

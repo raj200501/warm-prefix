@@ -40,6 +40,7 @@
     "bench": "node dist/cli.js bench",
     "bench:smoke": "node dist/cli.js bench --smoke --out bench/smoke-results",
     "demo": "node examples/demo.mjs",
+    "harness": "node examples/harness.mjs",
     "prepare": "npm run build"
   },
   "keywords": [

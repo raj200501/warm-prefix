@@ -36,3 +36,5 @@ jobs:
       # Every experiment at a small size: checks that the bench still runs, not its numbers.
       - run: npm run bench:smoke
       - run: npm run demo
+      # Exits non-zero unless the replayed trace equals the bill the mock provider charged.
+      - run: npm run harness

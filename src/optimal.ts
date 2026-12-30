@@ -16,7 +16,7 @@ import {
   modelIndexOf,
   prepare,
   quoteTurn,
-  reprice,
+  repriceWithoutRecordedPings,
   type Pricing,
 } from './ledger.js';
 import { addCost, type Pico } from './money.js';
@@ -245,7 +245,7 @@ export function optimalSchedule(
     at = backPrev[t]![at]!;
   }
   const total = cost[best]!;
-  const ledger = reprice(session, assignment, profile, constraints);
+  const ledger = repriceWithoutRecordedPings(session, assignment, profile, constraints);
   if (ledger.totals.total !== total) {
     throw new Error(
       `internal error: schedule total ${String(total)} differs from its ledger ${String(ledger.totals.total)}`,

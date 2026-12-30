@@ -271,6 +271,16 @@ The closed forms and their derivations are in `docs/THEORY.md`. Decisions:
   not the better of the two.
 - D18. A keep-alive ping is billed `keepAliveOutputTokens` (default 1) output tokens on top of
   the read: a request cannot ask for zero output.
+- D25. Keep-alive requests are part of a recorded session. A harness that sent them was billed
+  for them, and the next request found a cache it would otherwise not have found; a replay
+  without them prices a different session. The trace therefore carries them as `ping` lines
+  and `replay` applies them (R8). `reprice` sends them as recorded under the other assignment,
+  so repricing with the recorded models gives the recorded bill; a ping that reaches a model
+  with nothing alive costs nothing, which is what happens to most of them once the models
+  change. The hindsight optimum and the policies choose models only. Their ledgers hold no
+  pings, and their totals are therefore not a lower bound for a harness that also keeps caches
+  alive: in `examples/harness.mjs` the live run with pings costs less than the optimum over
+  models without them. Searching over pings as well is on the roadmap.
 
 ## 10. Synthetic corpus
 
@@ -376,6 +386,9 @@ and reported usage differ on any turn, so it can gate a profile in CI. Results g
 and remarks to stderr, so `import` can be piped. A reader that closes the pipe early
 (`warm-prefix replay trace.jsonl | head`) ends the program quietly. `test/e2e.test.ts` checks
 all of this on the built program, run as a child process.
+
+`replay` lists a keep-alive request as a `ping` row under the turn it follows; the running total
+counts it.
 
 `bench` writes one Markdown and one JSON file per experiment and an index of the directory. The
 index is rebuilt from every result file found there, so `bench --only E1` replaces one

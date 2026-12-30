@@ -197,7 +197,39 @@ export function validateSession(raw: unknown): Session {
   raw['turns'].forEach((t, i) => {
     session.turns.push(validateTurn(t, previous, `session "${session.id}" turn ${String(i)}`));
   });
+  const pings = raw['keepAlives'];
+  if (pings !== undefined) {
+    if (!Array.isArray(pings)) throw new TraceError('session.keepAlives must be an array');
+    session.keepAlives = pings.map((k, i) => {
+      const where = `session "${session.id}" keepAlives[${String(i)}]`;
+      const ping = validateKeepAlive(k, where);
+      if (!isObject(k) || !Number.isInteger(k['afterTurn'])) {
+        throw new TraceError(`${where}.afterTurn must be the index of the turn it follows`);
+      }
+      const afterTurn = k['afterTurn'] as number;
+      if (afterTurn < 0 || afterTurn >= session.turns.length) {
+        throw new TraceError(
+          `${where}.afterTurn is ${String(afterTurn)} but the session has ${String(session.turns.length)} turn(s)`,
+        );
+      }
+      return { afterTurn, ...ping };
+    });
+  }
   return session;
+}
+
+/** Checks the fields a keep-alive carries in both forms: when it was sent and to which model. */
+function validateKeepAlive(raw: unknown, where: string): { atMs: number; model: string } {
+  if (!isObject(raw)) throw new TraceError(`${where} must be an object`);
+  const atMs = raw['atMs'];
+  if (typeof atMs !== 'number' || !Number.isFinite(atMs)) {
+    throw new TraceError(`${where}.atMs must be a finite number`);
+  }
+  const model = raw['model'];
+  if (typeof model !== 'string' || model === '') {
+    throw new TraceError(`${where}.model must be a non-empty string`);
+  }
+  return { atMs, model };
 }
 
 /** Removes a leading UTF-8 byte order mark, which JSON.parse rejects. */
@@ -223,6 +255,11 @@ export function parseTrace(text: string): Session[] {
     }
     if (!isObject(raw)) throw new TraceError(`${where}: expected a JSON object`);
     if (raw['type'] === 'session') {
+      if (raw['keepAlives'] !== undefined) {
+        throw new TraceError(
+          `${where}: keep-alives are written as "ping" lines after the turn they follow`,
+        );
+      }
       current = validateSession({ ...raw, turns: [] });
       previous = [];
       if (sessions.some((s) => s.id === current!.id)) {
@@ -232,20 +269,47 @@ export function parseTrace(text: string): Session[] {
     } else if (raw['type'] === 'turn') {
       if (!current) throw new TraceError(`${where}: turn before any session header`);
       current.turns.push(validateTurn(raw, previous, where));
+    } else if (raw['type'] === 'ping') {
+      if (!current) throw new TraceError(`${where}: ping before any session header`);
+      if (current.turns.length === 0) {
+        throw new TraceError(`${where}: a ping follows a turn, and this session has none yet`);
+      }
+      (current.keepAlives ??= []).push({
+        afterTurn: current.turns.length - 1,
+        ...validateKeepAlive(raw, where),
+      });
     } else {
-      throw new TraceError(`${where}: "type" must be "session" or "turn"`);
+      throw new TraceError(`${where}: "type" must be "session", "turn" or "ping"`);
     }
   });
   if (sessions.length === 0) throw new TraceError('trace holds no session header');
   return sessions;
 }
 
+/** Writes sessions as JSON Lines: a header, then every turn followed by the pings sent after it. */
 export function serializeTrace(sessions: readonly Session[]): string {
   const lines: string[] = [];
   for (const s of sessions) {
-    const { turns, ...header } = s;
+    const { turns, keepAlives, ...header } = s;
     lines.push(JSON.stringify({ type: 'session', ...header }));
-    for (const t of turns) lines.push(JSON.stringify({ type: 'turn', ...t }));
+    const pings = [...(keepAlives ?? [])].sort(
+      (x, y) => x.afterTurn - y.afterTurn || x.atMs - y.atMs,
+    );
+    for (const k of pings) {
+      if (!Number.isInteger(k.afterTurn) || k.afterTurn < 0 || k.afterTurn >= turns.length) {
+        throw new TraceError(
+          `session "${s.id}": a keep-alive follows turn ${String(k.afterTurn)} but the session has ${String(turns.length)} turn(s)`,
+        );
+      }
+    }
+    let p = 0;
+    turns.forEach((t, i) => {
+      lines.push(JSON.stringify({ type: 'turn', ...t }));
+      while (p < pings.length && pings[p]!.afterTurn === i) {
+        const k = pings[p++]!;
+        lines.push(JSON.stringify({ type: 'ping', atMs: k.atMs, model: k.model }));
+      }
+    });
   }
   return lines.join('\n') + '\n';
 }

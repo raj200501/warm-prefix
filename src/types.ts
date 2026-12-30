@@ -63,6 +63,17 @@ export interface Turn {
   lifetime?: string;
 }
 
+/**
+ * A minimal request that re-reads what one model has cached of the last prompt, to restart
+ * its lifetime while the session is idle.
+ */
+export interface KeepAlive {
+  /** The ping is sent in the gap after this turn index. */
+  afterTurn: number;
+  atMs: number;
+  model: string;
+}
+
 export interface Session {
   schema: typeof TRACE_SCHEMA;
   id: string;
@@ -70,6 +81,12 @@ export interface Session {
   parent?: { session: string; turn: number; mode: 'fork' | 'spec' };
   meta?: Record<string, unknown>;
   turns: Turn[];
+  /**
+   * Keep-alive requests the harness sent between turns. They were billed and they changed what
+   * was cached, so `replay` prices them with the turns. In a trace file each is a `ping` line
+   * after the turn it follows.
+   */
+  keepAlives?: KeepAlive[];
 }
 
 export interface LifetimeClass {
@@ -127,13 +144,6 @@ export interface Profile {
   models: ModelPrices[];
 }
 
-export interface KeepAlive {
-  /** The ping is sent in the gap after this turn index. */
-  afterTurn: number;
-  atMs: number;
-  model: string;
-}
-
 /** Knobs for counterfactual pricing. Every field is optional and defaults to "as recorded". */
 export interface Assumptions {
   /** Per-model multiplier applied to recorded output tokens. */
@@ -151,7 +161,7 @@ export interface Assumptions {
    * prefix is always found. tail: only the lookback window before the tail is searched.
    */
   placement?: 'anchored' | 'tail';
-  /** Keep-alive pings to insert between turns. */
+  /** Keep-alive pings to insert between turns, in addition to the ones the trace records. */
   keepAlives?: KeepAlive[];
   /** Output tokens billed for one keep-alive ping. */
   keepAliveOutputTokens?: number;

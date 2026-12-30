@@ -4,7 +4,8 @@ Schema id: `warm-prefix.trace/1`
 
 A trace file is JSON Lines (UTF-8, one JSON object per line, blank lines ignored). It holds one
 or more sessions. Each session starts with a `session` line and is followed by its `turn`
-lines in the order the requests were sent.
+lines in the order the requests were sent. A `ping` line after a turn records a keep-alive
+request sent before the next one.
 
 ```jsonl
 {"type":"session","schema":"warm-prefix.trace/1","id":"main"}
@@ -80,6 +81,36 @@ invalidates everything after it, exactly as a provider's prefix cache does.
 `inputTokens` counts prompt tokens billed at the full input price, that is neither read from
 nor written to the cache. The three input fields sum to the prompt size. The adapters in
 `src/adapters.ts` convert common provider usage objects to this shape.
+
+## Ping line
+
+A keep-alive is a request that re-reads what one model has cached of the current prompt, so
+that its lifetime starts again while nothing else is being sent. The provider bills it and it
+changes what the next request finds, so a harness that sends keep-alives must record them.
+
+```jsonl
+{
+  "type": "ping",
+  "atMs": 290000,
+  "model": "syn-large"
+}
+```
+
+| Field   | Type   | Required | Meaning                                                                                |
+| ------- | ------ | -------- | -------------------------------------------------------------------------------------- |
+| `type`  | string | yes      | `"ping"`                                                                               |
+| `atMs`  | number | yes      | Time the ping was sent, on the same clock as the turns.                                |
+| `model` | string | yes      | Model whose cache it refreshes. It need not be the model of the turn the ping follows. |
+
+A ping belongs to the turn line above it and must come after at least one turn. Its time has
+to lie between the start of that turn and the start of the next; one that does not is ignored
+with a warning. In memory the pings of a session are `keepAlives: [{ afterTurn, atMs, model }]`.
+
+A ping is priced by rule R8 of [DESIGN.md](DESIGN.md): it reads the deepest prefix of the last
+prompt that is still alive on its model, at the cached-read price, plus one output token. One
+that finds nothing alive costs nothing. `replay` and `reconcile` apply recorded pings; `reprice`
+sends them as recorded under the other assignment; the hindsight optimum and the policies
+decide models only and run without them.
 
 ## Time
 

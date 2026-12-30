@@ -166,7 +166,10 @@ function replayCommand(args: Args, io: Io): number {
   io.out(ledgerTable(ledger, args.flags.has('all') ? 0 : 40));
   io.out('');
   io.out(
-    '(* marks a model switch; "ttl left" is the remaining lifetime of the warm prefix after the turn)',
+    '(* marks a model switch; "ttl left" is the remaining lifetime of the warm prefix after the turn' +
+      (ledger.keepAlives.length > 0
+        ? '; a "ping" row is a keep-alive request sent after the turn above it)'
+        : ')'),
   );
   io.out(notes('assumptions', ledger.assumptions));
   if (ledger.warnings.length > 0) io.out(notes('warnings', ledger.warnings));

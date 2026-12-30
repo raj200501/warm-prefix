@@ -132,6 +132,13 @@ export function prepare(session: Session, profile: Profile, a: Assumptions = {})
   }
   if (a.lifetime !== undefined)
     notes.push(`Every cache write uses lifetime class "${a.lifetime}".`);
+  const recordedPings = session.keepAlives?.length ?? 0;
+  if (recordedPings > 0) {
+    notes.push(
+      `The trace records ${String(recordedPings)} keep-alive request(s). Replay and reprice send them as recorded; ` +
+        'one that finds nothing alive on its model costs nothing. The hindsight optimum and the policies run without them.',
+    );
+  }
   return {
     session,
     profile,
@@ -450,15 +457,23 @@ function runAssignment(
   return sim.ledger(warnings);
 }
 
-/** Prices a session exactly as it was recorded. */
+/** The keep-alives of a run: the ones the trace records, then the ones the caller adds. */
+function pingsOf(session: Session, assumptions: Assumptions): KeepAlive[] {
+  return [...(session.keepAlives ?? []), ...(assumptions.keepAlives ?? [])];
+}
+
+/** Prices a session exactly as it was recorded, keep-alive requests included. */
 export function replay(session: Session, profile: Profile, assumptions: Assumptions = {}): Ledger {
   const px = prepare(session, profile, assumptions);
   const models = session.turns.map((t) => modelIndexOf(px, t.model, assumptions.modelAliases));
-  return runAssignment(px, models, assumptions.keepAlives ?? [], assumptions.modelAliases);
+  return runAssignment(px, models, pingsOf(session, assumptions), assumptions.modelAliases);
 }
 
-/** Prices a session under a different model per turn and the given assumptions. */
-export function reprice(
+/**
+ * Prices an assignment without the keep-alives the trace records. This is what the scheduler
+ * and the policies assume, since they decide models and no pings.
+ */
+export function repriceWithoutRecordedPings(
   session: Session,
   assignment: readonly string[],
   profile: Profile,
@@ -467,6 +482,21 @@ export function reprice(
   const px = prepare(session, profile, assumptions);
   const models = assignment.map((id) => modelIndexOf(px, id, assumptions.modelAliases));
   return runAssignment(px, models, assumptions.keepAlives ?? [], assumptions.modelAliases);
+}
+
+/**
+ * Prices a session under a different model per turn and the given assumptions. Keep-alives
+ * the trace records are sent as recorded, to the model they were sent to.
+ */
+export function reprice(
+  session: Session,
+  assignment: readonly string[],
+  profile: Profile,
+  assumptions: Assumptions = {},
+): Ledger {
+  const px = prepare(session, profile, assumptions);
+  const models = assignment.map((id) => modelIndexOf(px, id, assumptions.modelAliases));
+  return runAssignment(px, models, pingsOf(session, assumptions), assumptions.modelAliases);
 }
 
 export interface ReconcileRow {

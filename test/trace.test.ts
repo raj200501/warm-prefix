@@ -70,7 +70,7 @@ describe('trace parsing', () => {
   it.each([
     ['not json', 'line 2: not valid JSON'],
     ['[1,2]', 'line 2: expected a JSON object'],
-    ['{"type":"nope"}', '"type" must be "session" or "turn"'],
+    ['{"type":"nope"}', '"type" must be "session", "turn" or "ping"'],
     [turn({ keep: 0 }), 'needs either "segments" or "keep" and "append"'],
     [turn({ keep: 3, append: [] }), 'keep is 3 but the previous prompt has only 0 segments'],
     [turn({ keep: 0, append: [seg('system', -1, 'a')] }), 'tokens must be a non-negative integer'],
