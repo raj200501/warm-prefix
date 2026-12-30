@@ -29,6 +29,8 @@ export interface ModelOption {
   promptTokens: number;
   /** Tokens of it the model would read from its cache right now. */
   warmTokens: number;
+  /** When the entry it would read expires if no request refreshes it; `atMs` when cold. */
+  warmUntilMs: number;
   tokenizerRatio: number;
   outputMultiplier: number;
   /** Consecutive turns, this one included, that the model has been allowed to run. */
@@ -169,7 +171,8 @@ function breakEvenChoice(
     if (c === current) continue;
     const n = Math.max(1, horizon(c));
     // Moving to a lower tier ends when a turn needs more: the session then comes back, to a
-    // cache that has expired unless the stretch was shorter than its lifetime.
+    // cache that has expired unless the stretch ends before the entry does. The entry was
+    // last refreshed by an earlier request, so part of its lifetime is already gone.
     const down = c.tier < current.tier;
     const decision = shouldSwitch(
       {
@@ -188,7 +191,7 @@ function breakEvenChoice(
         remainingTurns: n,
         hysteresis,
         returnProbability: down ? 1 : 0,
-        cacheSurvives: n * d.meanIntervalMs < d.ttlMs ? 1 : 0,
+        cacheSurvives: d.atMs + n * d.meanIntervalMs < current.warmUntilMs ? 1 : 0,
       },
     );
     const savings = decision.savings - c.surcharge * decision.switchCost;
@@ -298,6 +301,7 @@ export function runPolicy(
         },
         promptTokens: mm.cum[tail]!,
         warmTokens: sim.quote(m).read,
+        warmUntilMs: sim.warmUntil(m, tail, px.times.start[t]!),
         tokenizerRatio: mm.ratio,
         outputMultiplier: mm.outputMultiplier,
         feasibleRun: runs[m]!,

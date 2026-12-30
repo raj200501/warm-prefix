@@ -137,7 +137,7 @@
           "1.25 x",
           "$225.97",
           "0.385",
-          "0.389",
+          "0.390",
           "0.369",
           "15.8"
         ],
@@ -157,7 +157,7 @@
           "2.00 x",
           "$225.97",
           "0.401",
-          "0.405",
+          "0.406",
           "0.385",
           "15.9"
         ],
@@ -207,7 +207,7 @@
           "2.00 x input",
           "$282.10",
           "0.754",
-          "0.758",
+          "0.764",
           "0.655",
           "9.1"
         ],
@@ -217,7 +217,7 @@
           "0.05 x input",
           "$183.24",
           "0.747",
-          "0.749",
+          "0.755",
           "0.652",
           "9.6"
         ],
@@ -237,7 +237,7 @@
           "0.25 x input",
           "$354.16",
           "0.580",
-          "0.585",
+          "0.586",
           "0.560",
           "14.7"
         ],
@@ -307,7 +307,7 @@
           "3.00 x",
           "$225.97",
           "0.815",
-          "0.810",
+          "0.815",
           "0.740",
           "12.7"
         ]
@@ -318,9 +318,9 @@
     "5x price step, write premium: hindsight optimum 0.347 to 0.397 of all-frontier, cache-blind 0.359 to 0.424, break-even-survival 0.364 to 0.427.",
     "5x price step, read price: hindsight optimum 0.248 to 0.394 of all-frontier, cache-blind 0.248 to 0.419, break-even-survival 0.251 to 0.422.",
     "5x price step, output multiplier: hindsight optimum 0.363 to 0.405 of all-frontier, cache-blind 0.380 to 0.422, break-even-survival 0.384 to 0.428.",
-    "2x price step, write premium: hindsight optimum 0.604 to 0.655 of all-frontier, cache-blind 0.648 to 0.754, break-even-survival 0.643 to 0.758.",
-    "2x price step, read price: hindsight optimum 0.464 to 0.652 of all-frontier, cache-blind 0.464 to 0.747, break-even-survival 0.468 to 0.749.",
-    "2x price step, output multiplier: hindsight optimum 0.623 to 0.740 of all-frontier, cache-blind 0.681 to 0.815, break-even-survival 0.675 to 0.810."
+    "2x price step, write premium: hindsight optimum 0.604 to 0.655 of all-frontier, cache-blind 0.648 to 0.754, break-even-survival 0.643 to 0.764.",
+    "2x price step, read price: hindsight optimum 0.464 to 0.652 of all-frontier, cache-blind 0.464 to 0.747, break-even-survival 0.468 to 0.755.",
+    "2x price step, output multiplier: hindsight optimum 0.623 to 0.740 of all-frontier, cache-blind 0.681 to 0.815, break-even-survival 0.675 to 0.815."
   ],
-  "seconds": 8.997560585999999
+  "seconds": 9.182654774000001
 }

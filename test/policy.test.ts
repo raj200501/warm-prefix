@@ -118,6 +118,27 @@ describe('policies on a hand-built session', () => {
     expect(runPolicy(s, breakEvenPolicy(40, 1e9), explicit).assignment).toEqual(rep(L, 16));
   });
 
+  it('break-even counts the time since the last request to the model it would leave', () => {
+    // One-turn detours, 200 s between requests. The frontier entry was refreshed 200 s before
+    // the detour and would be read again 200 s after it: 400 s in all, and it lives 300 s.
+    // Coming back costs a full rewrite, far more than one cheap turn saves.
+    const tiers = [3];
+    for (let i = 0; i < 6; i++) tiers.push(1, 3);
+    const alternating = phased(tiers, [], 200_000);
+    const exact = breakEvenPolicy(1, 0.25); // a horizon of one turn is exactly right here
+    expect(runPolicy(alternating, exact, explicit).assignment).toEqual(rep(L, 13));
+    expect(regret(alternating, exact, explicit).regret).toBe(0);
+    // 140 s between requests: the round trip takes 280 s, the entry is still there on the
+    // way back, and every detour pays.
+    const quick = phased(tiers, [], 140_000);
+    const detours = runPolicy(quick, exact, explicit);
+    expect(detours.assignment).toEqual([L, ...Array.from({ length: 6 }, () => [S, L]).flat()]);
+    expect(detours.ledger.totals.total).toBeLessThan(
+      runPolicy(quick, alwaysFrontier, explicit).ledger.totals.total,
+    );
+    expect(regret(quick, exact, explicit).regret).toBe(0);
+  });
+
   it('break-even-survival uses run lengths learnt from a corpus', () => {
     const corpus = [s, phased([3, 1, 3, 1, 3]), phased([3, ...Array<number>(30).fill(1)])];
     const curve = fitSurvival(corpus, [1, 2, 3]);

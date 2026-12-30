@@ -234,8 +234,9 @@ ones it used:
 
 A policy sees a `Decision`: the turn index and time, its minimum tier, whether the prompt was
 rewritten, the previous model, running means of growth, output and turn interval, and per
-model the prices, the prompt size in that model's tokens and how much of it that model would
-read from its cache now. It sees nothing about the turn's own output or anything later.
+model the prices, the prompt size in that model's tokens, how much of it that model would
+read from its cache now and when that entry expires. It sees nothing about the turn's own
+output or anything later.
 `runPolicy` builds each decision from the simulator state and prices the choices with the same
 ledger code as `replay`; `regret` divides by the hindsight optimum under the same assumptions.
 
@@ -249,6 +250,16 @@ ledger code as `replay`; `regret` divides by the hindsight optimum under the sam
 - `break-even-survival`: the same rule with the horizon estimated per decision as the mean
   residual length of the current stretch, from an empirical survival curve of how long
   stretches of each minimum tier last in a corpus (`fitSurvival`).
+
+- D26. Whether the cache of the model being left survives a detour is judged against the
+  real expiry of its entry: the detour is expected to end `horizon` mean intervals from now,
+  and the entry survives if that is before `warmUntilMs`. An earlier version compared
+  `horizon` intervals with a full lifetime, as if the entry had been refreshed at the moment
+  of the decision; it was last refreshed one request earlier. With requests 200 s apart and a
+  300 s lifetime that version took one-turn detours whose way back cost a full rewrite. The
+  test that pins this is in `test/policy.test.ts`. On the synthetic corpus the correction
+  moves the totals of E2 by less than one point, in both directions: there the detours it
+  now refuses were often long enough to pay anyway.
 
 - D14. The policies are deliberately simple and their regret is reported as measured. On the
   synthetic corpus `cache-blind` is close to the optimum when the price step between tiers is

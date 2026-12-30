@@ -259,6 +259,25 @@ export class Simulator {
     return best;
   }
 
+  /**
+   * When model m's deepest live entry that is a prefix of `node` expires if nothing reads it
+   * again; `now` when it has none.
+   */
+  warmUntil(m: number, node: number, now: number): number {
+    const mm = this.px.models[m]!;
+    let best = 0;
+    let until = now;
+    for (const e of this.entries[m]!) {
+      if (e.exp <= now || !isPrefixOf(this.px.tree, e.node, node)) continue;
+      const tok = mm.cum[e.node]!;
+      if (tok > best || (tok === best && e.exp > until)) {
+        best = tok;
+        until = e.exp;
+      }
+    }
+    return until;
+  }
+
   private summary(node: number, now: number): CacheSummary[] {
     const out: CacheSummary[] = [];
     this.px.models.forEach((mm, m) => {

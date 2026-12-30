@@ -388,8 +388,8 @@ more than not routing.
 | 2x        | 0.25         | 0.889       | 0.892               | 0.865             |
 | 2x        | 0.10         | 0.999       | 0.978               | 0.927             |
 | 2x        | 0.05         | 1.070       | 1.000               | 0.948             |
-| 3x        | 0.10         | 0.900       | 0.910               | 0.851             |
-| 3x        | 0.05         | 0.966       | 0.937               | 0.889             |
+| 3x        | 0.10         | 0.900       | 0.911               | 0.851             |
+| 3x        | 0.05         | 0.966       | 0.938               | 0.889             |
 | 5x        | 0.10         | 0.820       | 0.833               | 0.780             |
 | 5x        | 0.05         | 0.882       | 0.890               | 0.822             |
 
@@ -397,7 +397,7 @@ Cache-blind routing crosses 1.0 at a cached-read price of 0.215 x input for a 1.
 0.099 x for 2x and 0.031 x for 3x; at a 5x gap it stays below 1.0 at every read price tried.
 At a read price of 0.10 x input and a 1.5x gap its cumulative cost is above all-frontier from
 turn 30 on (1.025 there, 1.094 at turn 200). The cache-aware policy does not beat cache-blind
-everywhere: at 3x and 5x with a read price of 0.10 x it is about one point worse (0.910
+everywhere: at 3x and 5x with a read price of 0.10 x it is about one point worse (0.911
 against 0.900, 0.833 against 0.820).
 
 ### E2. Regret of online policies
@@ -409,13 +409,13 @@ hindsight-optimal cost.
 
 | profile                     | scenario       | always-frontier | cache-blind | compaction-only | break-even | break-even-survival |
 | --------------------------- | -------------- | --------------- | ----------- | --------------- | ---------- | ------------------- |
-| generic-explicit (5x steps) | interactive    | 1.676           | 1.070       | 1.537           | 1.112      | 1.115               |
-| generic-explicit            | implementation | 2.694           | 1.045       | 1.879           | 1.216      | 1.058               |
-| generic-explicit            | mission        | 3.702           | 1.036       | 1.730           | 1.137      | 1.060               |
-| generic-narrow (2x steps)   | interactive    | 1.224           | 1.139       | 1.190           | 1.117      | 1.139               |
-| generic-narrow              | implementation | 1.584           | 1.090       | 1.308           | 1.215      | 1.080               |
-| generic-narrow              | mission        | 1.884           | 1.074       | 1.250           | 1.161      | 1.106               |
-| generic-automatic           | interactive    | 2.086           | 1.009       | 1.903           | 1.009      | 1.022               |
+| generic-explicit (5x steps) | interactive    | 1.676           | 1.070       | 1.537           | 1.114      | 1.124               |
+| generic-explicit            | implementation | 2.694           | 1.045       | 1.879           | 1.217      | 1.058               |
+| generic-explicit            | mission        | 3.702           | 1.036       | 1.730           | 1.143      | 1.060               |
+| generic-narrow (2x steps)   | interactive    | 1.224           | 1.139       | 1.190           | 1.117      | 1.143               |
+| generic-narrow              | implementation | 1.584           | 1.090       | 1.308           | 1.217      | 1.081               |
+| generic-narrow              | mission        | 1.884           | 1.074       | 1.250           | 1.164      | 1.106               |
+| generic-automatic           | interactive    | 2.086           | 1.009       | 1.903           | 1.009      | 1.020               |
 | generic-automatic           | implementation | 3.274           | 1.008       | 2.248           | 1.008      | 1.018               |
 | generic-automatic           | mission        | 4.529           | 1.005       | 1.951           | 1.005      | 1.016               |
 
@@ -425,8 +425,8 @@ two break-even policies are worse than it by 1 to 17 points. A likely reading: t
 model wins so soon after a cold start that waiting for a break-even costs more than the cache
 it protects. With 2x steps a break-even policy has the lowest regret in two of three
 scenarios, by 1 to 2 points. Without a write premium (`generic-automatic`) cache-blind and
-both break-even policies are within 2.2% of the optimum. Single sessions are far from the
-totals: the worst one is at 1.468 for cache-blind and 1.565 for break-even-survival on
+both break-even policies are within 2.0% of the optimum. Single sessions are far from the
+totals: the worst one is at 1.468 for cache-blind and 1.528 for break-even-survival on
 `generic-explicit` interactive.
 
 ### E3. Keep-alive across idle gaps
@@ -481,9 +481,9 @@ at a time. Values are cost relative to all-frontier under the same knob values.
 | 5x         | write premium     | 1.00 to 2.00 x input | 0.359 to 0.424 | 0.364 to 0.427      | 0.347 to 0.397    |
 | 5x         | read price        | 1.00 to 0.05 x input | 0.248 to 0.419 | 0.251 to 0.422      | 0.248 to 0.394    |
 | 5x         | output multiplier | 1.00 to 3.00 x       | 0.380 to 0.422 | 0.384 to 0.428      | 0.363 to 0.405    |
-| 2x         | write premium     | 1.00 to 2.00 x input | 0.648 to 0.754 | 0.643 to 0.758      | 0.604 to 0.655    |
-| 2x         | read price        | 1.00 to 0.05 x input | 0.464 to 0.747 | 0.468 to 0.749      | 0.464 to 0.652    |
-| 2x         | output multiplier | 1.00 to 3.00 x       | 0.681 to 0.815 | 0.675 to 0.810      | 0.623 to 0.740    |
+| 2x         | write premium     | 1.00 to 2.00 x input | 0.648 to 0.754 | 0.643 to 0.764      | 0.604 to 0.655    |
+| 2x         | read price        | 1.00 to 0.05 x input | 0.464 to 0.747 | 0.468 to 0.755      | 0.464 to 0.652    |
+| 2x         | output multiplier | 1.00 to 3.00 x       | 0.681 to 0.815 | 0.675 to 0.815      | 0.623 to 0.740    |
 
 The cheaper cached reads are, the less routing saves: with a 2x price step the best possible
 schedule saves 54% at a read price equal to input and 35% at 0.05 x input. If the cheaper
