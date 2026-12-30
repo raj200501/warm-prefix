@@ -163,6 +163,35 @@ describe('firstPositive', () => {
     );
   });
 
+  it('ends, and is right, when the leading terms are rounding residues', () => {
+    // What the break-even policies hand over when two models cost the same per token: a, or a
+    // and b, are what floating point left of an exact zero, next to coefficients ten or
+    // twenty orders of magnitude larger. The roots then lie anywhere up to far beyond 2^53.
+    const sign = fc.constantFrom(-1, 1);
+    const residue = fc.oneof(
+      fc.constant(0),
+      fc.tuple(sign, fc.integer({ min: -40, max: -10 })).map(([s, e]) => s * 2 ** e),
+    );
+    const large = fc
+      .tuple(sign, fc.double({ min: 1, max: 1e12, noNaN: true }))
+      .map(([s, x]) => s * x);
+    fc.assert(
+      fc.property(residue, fc.oneof(residue, large), large, (a, b, c) => {
+        const f = (n: number): number => a * n * n + b * n + c;
+        const n = firstPositive({ a, b, c });
+        if (n === null) {
+          // Never positive, or not before 2^53 turns: then it is not positive half-way there.
+          if (a > 0 || (a === 0 && b > 0)) expect(f(2 ** 52)).toBeLessThanOrEqual(0);
+          return;
+        }
+        expect(Number.isSafeInteger(n) && n >= 1).toBe(true);
+        expect(f(n)).toBeGreaterThan(0);
+        if (n > 1) expect(f(n - 1)).toBeLessThanOrEqual(0);
+      }),
+      { numRuns: 20_000 * scale },
+    );
+  });
+
   it('is not thrown off by a linear term that dwarfs the others', () => {
     // b^2 swallows 4ac, so the textbook formula loses the root. The answer is still the first
     // integer at which the polynomial, as evaluated, is positive, and it is found at once.
