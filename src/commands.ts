@@ -48,6 +48,13 @@ export function numberFlag(args: Args, name: string, fallback: number): number {
   return n;
 }
 
+/** A count of tokens: a number that is not negative. */
+export function countFlag(args: Args, name: string, fallback: number): number {
+  const n = numberFlag(args, name, fallback);
+  if (!(n >= 0)) throw new UsageError(`--${name} must not be negative, got "${String(n)}"`);
+  return n;
+}
+
 export function checkFlags(args: Args, allowed: readonly string[]): void {
   for (const name of args.flags.keys()) {
     if (!allowed.includes(name)) throw new UsageError(`unknown option --${name}`);
@@ -146,8 +153,8 @@ export function load(args: Args): Loaded {
   }
   if (args.flags.has('compact-at')) {
     session = recompact(session, {
-      thresholdTokens: numberFlag(args, 'compact-at', 0),
-      summaryTokens: numberFlag(args, 'summary-tokens', 4_000),
+      thresholdTokens: countFlag(args, 'compact-at', 0),
+      summaryTokens: countFlag(args, 'summary-tokens', 4_000),
     });
   }
   return { session, sessions, profile, assumptions };

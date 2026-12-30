@@ -21,6 +21,7 @@ import {
   COMMON_FLAGS,
   flag,
   load,
+  countFlag,
   numberFlag,
   type Command,
 } from './commands.js';
@@ -471,7 +472,7 @@ function keepaliveCommand(args: Args, io: Io): number {
     rates: ratesOf(model, profile.cache, lifetime),
     warmTokens: warm,
     ttlMs: lifetimeTtl(profile, lifetime),
-    pingOutputTokens: numberFlag(args, 'ping-output', 1),
+    pingOutputTokens: countFlag(args, 'ping-output', 1),
     ...(args.flags.has('margin')
       ? { marginMs: parseDuration(flag(args, 'margin')!, '--margin') }
       : {}),

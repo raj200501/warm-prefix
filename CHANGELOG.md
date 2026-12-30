@@ -42,6 +42,8 @@ First public version.
 - Replay folds cache entries that a deeper entry makes redundant, so a session that only
   appends replays in linear time (10,000 turns in about 15 ms instead of 2.9 s, E8) with an
   unchanged ledger.
+- `--compact-at`, `--summary-tokens` and `--ping-output` refuse a negative value by name; before,
+  one was taken as given.
 - Prose in what the commands print (summaries, assumptions, totals) breaks at 88 columns, so
   pasted output fits a README code block; tables are as wide as their columns.
 - `pays(question, turns)`: whether a switch, a compaction or a worker on a brief has paid for
