@@ -1,9 +1,38 @@
 # warm-prefix
 
-Cache-exact cost accounting for model routing in long agent sessions. It replays a recorded
-session against a provider's prompt-cache rules, prices any other assignment of models to
-turns under the same rules, and computes the cheapest assignment in hindsight so that routing
-policies can be measured against it.
+Cache-exact cost accounting for model routing in long agent sessions. A prompt cache belongs
+to one model, so a session that moves to a cheaper model pays to write its whole prompt again.
+warm-prefix replays a recorded session against a provider's prompt-cache rules, prices any
+other assignment of models to turns under the same rules, and computes the cheapest assignment
+in hindsight so that routing policies can be measured against it.
+
+One decision, on a synthetic price sheet: a session with a 100,000-token prompt, 98,000 tokens
+of it cached, can move to a model that costs one fifth as much per token.
+
+```bash
+npx warm-prefix breakeven switch --from syn-large --to syn-medium --prompt 100000 --growth 2000 --output 500
+```
+
+```text
+profile generic-explicit (as of 2026-12-30); costs are for the turns after the decision
+switching syn-large -> syn-medium with a 100000-token prompt (98000 warm on syn-large, 0 on syn-medium): cheaper from turn 2 (closed-form)
+
+turns  stay on syn-large  move to syn-medium  cheaper
+-----  -----------------  ------------------  ----------
+    1          $0.074000           $0.127500  syn-large
+    2          $0.149000           $0.142500  syn-medium
+    5          $0.380000           $0.188700  syn-medium
+   10          $0.785000           $0.269700  syn-medium
+   20          $1.670000           $0.446700  syn-medium
+   50          $4.925000           $1.097700  syn-medium
+```
+
+The cheaper model costs 1.72 times as much for the next turn and is ahead from the second turn
+on, if the session stays on it. [Experiments](#experiments) measures what this does to routing
+policies on synthetic sessions, with the full tables in
+[bench/results](bench/results/README.md): always using the largest model costs 1.68 to 3.70
+times the hindsight optimum under the `generic-explicit` profile, and routing that ignores the
+cache 1.04 to 1.07 times.
 
 TypeScript, ESM, Node 20 or later, no runtime dependencies. Everything runs offline; no API
 key is needed and no request is ever sent to a provider.
@@ -33,9 +62,8 @@ $0.1425 there against $0.1490 on the large model. If the session returns to the 
 after its 5-minute cache lifetime has run out, it pays a further $0.5750, the difference
 between writing and reading 100,000 tokens.
 
-```bash
-npx warm-prefix breakeven switch --from syn-large --to syn-medium --prompt 100000 --growth 2000 --output 500
-```
+The table at the top of this page is the same decision over longer horizons. The $0.5750 is
+the miss that `keepalive` weighs against the price of keeping the entry alive:
 
 ```bash
 npx warm-prefix keepalive --model syn-large --warm 100000
@@ -161,26 +189,6 @@ Turn 2 is a detour to the medium model: it finds nothing cached there and writes
 tokens. Turn 3 is back on the large model inside the lifetime and reads 4,550. Turn 4 comes
 after a long pause: the large model's entry has expired and all 7,300 tokens are written
 again. Turn 5 follows a compaction and keeps only the 3,000-token stable prefix.
-
-The break-even behind the worked example above:
-
-```bash
-npx warm-prefix breakeven switch --from syn-large --to syn-medium --prompt 100000 --growth 2000 --output 500
-```
-
-```text
-profile generic-explicit (as of 2026-12-30); costs are for the turns after the decision
-switching syn-large -> syn-medium with a 100000-token prompt (98000 warm on syn-large, 0 on syn-medium): cheaper from turn 2 (closed-form)
-
-turns  stay on syn-large  move to syn-medium  cheaper
------  -----------------  ------------------  ----------
-    1          $0.074000           $0.127500  syn-large
-    2          $0.149000           $0.142500  syn-medium
-    5          $0.380000           $0.188700  syn-medium
-   10          $0.785000           $0.269700  syn-medium
-   20          $1.670000           $0.446700  syn-medium
-   50          $4.925000           $1.097700  syn-medium
-```
 
 A generated session, the hindsight optimum and the online policies:
 
