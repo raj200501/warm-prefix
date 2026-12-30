@@ -156,7 +156,8 @@ replay quadratic in the length of the session.
   through the simulator with and without folding and requires identical ledgers, quotes and
   warm-prefix answers at every step, and it pins each condition with a hand-built session:
   removing any one condition, or either of the two places where the count of an expired
-  entry is dropped, makes the file fail. `bench/results/E8.md` has the timings.
+  entry is dropped, makes the file fail. Section 7 of `docs/THEORY.md` is the argument in
+  full, and `bench/results/E8.md` has the timings.
 
 ## 5. Validation
 

@@ -553,3 +553,64 @@ describe('fork or spec break-even', () => {
     });
   });
 });
+
+describe('the worked example of docs/THEORY.md, section 2', () => {
+  const MICRO = 1_000_000; // picodollars in a micro-dollar
+  const model = (id: string) => explicit.models.find((m) => m.id === id)!;
+  const large = ratesOf(model('syn-large'), explicit.cache, '5m');
+  const medium = ratesOf(model('syn-medium'), explicit.cache, '5m');
+  const run = {
+    promptTokens: 60_000,
+    warmTokens: 58_500,
+    growthPerTurn: 1_500,
+    outputPerTurn: 400,
+  };
+  const state = {
+    current: { rates: large, warmTokens: 58_500 },
+    promptTokens: 60_000,
+    growthPerTurn: 1_500,
+    outputPerTurn: 400,
+  };
+  const candidate = { rates: medium, warmTokens: 0 };
+  const decide = (n: number, cacheSurvives: number) =>
+    shouldSwitch(state, candidate, {
+      remainingTurns: n,
+      returnProbability: 1,
+      cacheSurvives,
+      hysteresis: 0.25,
+    });
+  const firstSwitch = (cacheSurvives: number): number => {
+    let n = 1;
+    while (!decide(n, cacheSurvives).switch) n++;
+    return n;
+  };
+
+  it('breaks even at two turns', () => {
+    expect([1, 2, 3].map((n) => runCost(large, run, n) / MICRO)).toEqual([48_625, 98_000, 148_125]);
+    expect([1, 2, 3].map((n) => runCost(medium, { ...run, warmTokens: 0 }, n) / MICRO)).toEqual([
+      77_000, 86_875, 96_900,
+    ]);
+    expect(switchBreakEven(state, candidate).turns).toBe(2);
+  });
+
+  it('pays from 3 turns on with the way back, and from 13 if the cache does not survive', () => {
+    expect(decide(2, 1)).toMatchObject({
+      switch: false,
+      returnCost: 17_250 * MICRO,
+      savings: -6_125 * MICRO,
+      rewarmCost: 67_275 * MICRO,
+    });
+    expect(decide(3, 1)).toMatchObject({
+      switch: true,
+      returnCost: 25_875 * MICRO,
+      savings: 25_350 * MICRO,
+    });
+    expect(decide(3, 0)).toMatchObject({
+      switch: false,
+      returnCost: 362_250 * MICRO,
+      savings: -311_025 * MICRO,
+    });
+    expect(firstSwitch(1)).toBe(3);
+    expect(firstSwitch(0)).toBe(13);
+  });
+});

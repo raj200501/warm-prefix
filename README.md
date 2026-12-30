@@ -704,7 +704,8 @@ Not done yet:
 - [docs/DESIGN.md](docs/DESIGN.md): the cache rules stated exactly, the scheduler's state
   abstraction, dominance and complexity, and the design decisions.
 - [docs/THEORY.md](docs/THEORY.md): derivations of the break-even forms and the keep-alive
-  bounds.
+  bounds with worked examples, the remaining-turns estimate, and the argument that folding
+  cache entries in replay is exact.
 - [bench/results/](bench/results/): the full experiment tables.
 - [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md).
 

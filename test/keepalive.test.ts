@@ -350,3 +350,29 @@ describe('lifetime class at write time', () => {
     expect(() => chooseLifetime({ ...state, classes: [] }, model)).toThrowError(RangeError);
   });
 });
+
+describe('the worked example of docs/THEORY.md, section 5', () => {
+  const state: KeepAliveState = {
+    rates: ratesOf(large, explicit.cache, '5m'),
+    warmTokens: 100_000,
+    ttlMs: 300_000,
+  };
+
+  it('prices the ping and the miss and finds both limits', () => {
+    const e = economics(state);
+    expect(e.pingCost).toBe(50_025_000_000);
+    expect(e.missCost).toBe(575_000_000_000);
+    expect(e.intervalMs).toBe(295_000);
+    const b = 575_000 / 50_025;
+    expect(Math.ceil(b) - 1).toBe(11);
+    const deterministic = rentOrBuyLimit(e);
+    expect(deterministic.limit).toBe(10);
+    expect(deterministic.ratio).toBeCloseTo((10 * 50_025 + 575_000) / (11 * 50_025), 12);
+    expect(deterministic.ratio.toFixed(3)).toBe('1.954');
+    expect(((11 * 50_025 + 575_000) / 575_000).toFixed(3)).toBe('1.957');
+    const randomized = randomizedLimits(e);
+    expect(randomized.probabilities).toHaveLength(12);
+    expect(randomized.ratio).toBeCloseTo(1 / (1 - (11 / b) * (1 - 1 / b) ** 11), 12);
+    expect(randomized.ratio.toFixed(3)).toBe('1.542');
+  });
+});
