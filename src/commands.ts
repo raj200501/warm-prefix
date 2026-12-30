@@ -3,7 +3,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { UsageError, type Args, type Io } from './args.js';
-import { ledgerSummary, ledgerTable, notes, table, type Cell } from './format.js';
+import { ledgerSummary, ledgerTable, notes, table, wrap, type Cell } from './format.js';
 import { recompact } from './compaction.js';
 import { reconcile, replay } from './ledger.js';
 import { listProfiles, loadProfile } from './profile.js';
@@ -166,10 +166,13 @@ function replayCommand(args: Args, io: Io): number {
   io.out(ledgerTable(ledger, args.flags.has('all') ? 0 : 40));
   io.out('');
   io.out(
-    '(* marks a model switch; "ttl left" is the remaining lifetime of the warm prefix after the turn' +
-      (ledger.keepAlives.length > 0
-        ? '; a "ping" row is a keep-alive request sent after the turn above it)'
-        : ')'),
+    wrap(
+      '(* marks a model switch; "ttl left" is the remaining lifetime of the warm prefix after the turn' +
+        (ledger.keepAlives.length > 0
+          ? '; a "ping" row is a keep-alive request sent after the turn above it)'
+          : ')'),
+      ' ',
+    ),
   );
   io.out(notes('assumptions', ledger.assumptions));
   if (ledger.warnings.length > 0) io.out(notes('warnings', ledger.warnings));
@@ -218,9 +221,11 @@ function reconcileCommand(args: Args, io: Io): number {
     ]);
   }
   io.out(
-    `session ${session.id} against profile ${profile.id} (as of ${profile.asOf}): ` +
-      `${String(result.matched)} of ${String(result.compared)} turns with reported usage match` +
-      (result.missing > 0 ? `, ${String(result.missing)} turns carry no usage` : ''),
+    wrap(
+      `session ${session.id} against profile ${profile.id} (as of ${profile.asOf}): ` +
+        `${String(result.matched)} of ${String(result.compared)} turns with reported usage match` +
+        (result.missing > 0 ? `, ${String(result.missing)} turns carry no usage` : ''),
+    ),
   );
   if (rows.length > 0) {
     io.out('');

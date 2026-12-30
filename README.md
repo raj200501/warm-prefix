@@ -16,7 +16,8 @@ npx warm-prefix breakeven switch --from syn-large --to syn-medium \
 
 ```text
 profile generic-explicit (as of 2026-12-30); costs are for the turns after the decision
-switching syn-large -> syn-medium with a 100000-token prompt (98000 warm on syn-large, 0 on syn-medium): cheaper from turn 2 (closed-form)
+switching syn-large -> syn-medium with a 100000-token prompt (98000 warm on syn-large, 0
+  on syn-medium): cheaper from turn 2 (closed-form)
 
 turns  stay on syn-large  move to syn-medium  cheaper
 -----  -----------------  ------------------  ----------
@@ -166,7 +167,8 @@ npx warm-prefix replay examples/traces/detour.jsonl
 ```text
 session detour: 8 turns, 3 model switches
 profile generic-explicit (as of 2026-12-30)
-total $0.132887  =  input $0.0000 + cache write $0.1023 + cache read $0.0059 + output $0.0247
+total $0.132887  =  input $0.0000 + cache write $0.1023 + cache read $0.0059 + output
+      $0.0247
 
 turn  model         prompt  fresh  write   read  out       cost  cumulative  ttl left
 ----  ------------  ------  -----  -----  -----  ---  ---------  ----------  --------
@@ -179,12 +181,16 @@ turn  model         prompt  fresh  write   read  out       cost  cumulative  ttl
    6  syn-medium *   4,620      0  4,620      0   80  $0.006175     $0.1315  5.0m
    7  syn-medium     5,100      0    480  4,620   60  $0.001362     $0.1329  5.0m
 
-(* marks a model switch; "ttl left" is the remaining lifetime of the warm prefix after the turn)
+(* marks a model switch; "ttl left" is the remaining lifetime of the warm prefix after
+ the turn)
 assumptions:
-  - Prices and cache rules are those of profile "generic-explicit" as of 2026-12-30 (synthetic profile).
-  - Prompt and output token counts are held at their recorded values; a different model is assumed to produce the same transcript.
+  - Prices and cache rules are those of profile "generic-explicit" as of 2026-12-30
+    (synthetic profile).
+  - Prompt and output token counts are held at their recorded values; a different model
+    is assumed to produce the same transcript.
   - A turn can only run on a model at or above its minimum tier.
-  - Breakpoints: stable system/tools boundary, prompt tail, and the deepest live entry (so a warm prefix is always found).
+  - Breakpoints: stable system/tools boundary, prompt tail, and the deepest live entry
+    (so a warm prefix is always found).
 ```
 
 Turn 2 is a detour to the medium model: it finds nothing cached there and writes all 5,450
@@ -215,7 +221,9 @@ break-even            $7.908568           1.235   $1.506315        30
 break-even-survival   $6.868932           1.073   $0.466679        31
 break-even-bayes      $6.941118           1.084   $0.538865        30
 
-break-even: horizon 8 turns, hysteresis 0.25. break-even-survival: run lengths fitted on 1 session(s) of this file (in-sample; pass --corpus for a held-out fit). break-even-bayes: prior of 1 run of 8 turns, updated during the session; no corpus.
+break-even: horizon 8 turns, hysteresis 0.25. break-even-survival: run lengths fitted on
+  1 session(s) of this file (in-sample; pass --corpus for a held-out fit).
+  break-even-bayes: prior of 1 run of 8 turns, updated during the session; no corpus.
 ```
 
 `npm run demo` walks through the same session with the library API in under a second and
@@ -255,8 +263,10 @@ npx warm-prefix reconcile trace.jsonl
 ```
 
 ```text
-wrote trace.jsonl: 8 request(s) in 1 session(s); 3 entries without usage skipped, 1 repeated or aggregate entries merged, 1 prompt rewrite(s) inferred
-session fx-explicit against profile generic-explicit (as of 2026-12-30): 8 of 8 turns with reported usage match
+wrote trace.jsonl: 8 request(s) in 1 session(s); 3 entries without usage skipped, 1
+  repeated or aggregate entries merged, 1 prompt rewrite(s) inferred
+session fx-explicit against profile generic-explicit (as of 2026-12-30): 8 of 8 turns
+  with reported usage match
 ```
 
 Six formats are read: `messages` (separate cache write and read counts), `chat`

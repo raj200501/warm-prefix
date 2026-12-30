@@ -117,9 +117,42 @@ export function ledgerSummary(ledger: Ledger): string {
         ? ` + keep-alive ${usd(t.keepAlive)} (${String(ledger.keepAlives.length)} pings)`
         : ''),
   ];
-  return lines.join('\n');
+  return lines.map((line) => wrap(line, '      ')).join('\n');
 }
 
 export function notes(title: string, items: readonly string[]): string {
-  return items.length === 0 ? '' : [`${title}:`, ...items.map((s) => `  - ${s}`)].join('\n');
+  return items.length === 0
+    ? ''
+    : [`${title}:`, ...items.map((s) => wrap(`  - ${s}`, '    '))].join('\n');
+}
+
+/** The widest line of prose the commands print; tables are as wide as their columns. */
+export const LINE_WIDTH = 88;
+
+/**
+ * Breaks prose at spaces so that no line is longer than `width`. Continuation lines start
+ * with `indent`; a word longer than the width stays whole. Line breaks in the text are kept.
+ */
+export function wrap(text: string, indent = '  ', width = LINE_WIDTH): string {
+  return text
+    .split('\n')
+    .map((whole) => {
+      const lead = /^ */.exec(whole)?.[0] ?? '';
+      const parts = whole.slice(lead.length).split(/( +)/);
+      const lines: string[] = [];
+      let line = lead + (parts[0] ?? '');
+      for (let i = 1; i + 1 < parts.length; i += 2) {
+        const gap = parts[i] ?? '';
+        const word = parts[i + 1] ?? '';
+        if (line.length + gap.length + word.length > width) {
+          lines.push(line);
+          line = indent + word;
+        } else {
+          line += gap + word;
+        }
+      }
+      lines.push(line);
+      return lines.join('\n');
+    })
+    .join('\n');
 }

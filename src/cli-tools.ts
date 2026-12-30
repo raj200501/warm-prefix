@@ -24,7 +24,7 @@ import {
   type Command,
 } from './commands.js';
 import { fitSurvival } from './estimator.js';
-import { usd } from './format.js';
+import { usd, wrap } from './format.js';
 import { replay } from './ledger.js';
 import { optimalSchedule } from './optimal.js';
 import { makePolicy, runPolicy, type PolicySpec } from './policy.js';
@@ -92,11 +92,11 @@ function importCommand(args: Args, io: Io): number {
   const out = flag(args, 'out');
   if (out === undefined) {
     io.out(text.trimEnd());
-    io.err(summary);
+    io.err(wrap(summary));
     return 0;
   }
   write(out, text);
-  io.out(`wrote ${out}: ${summary}`);
+  io.out(wrap(`wrote ${out}: ${summary}`));
   return 0;
 }
 

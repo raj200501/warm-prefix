@@ -11,6 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseTrace } from '../src/index.js';
 
+/** Output with every run of white space as one blank, so a wrapped line reads as one. */
+const flat = (text: string): string => text.replace(/\s+/g, ' ');
+
 const root = fileURLToPath(new URL('..', import.meta.url));
 const cli = join(root, 'dist', 'cli.js');
 const fixtures = join(root, 'test', 'fixtures');
@@ -226,12 +229,12 @@ describe('built cli: provider logs', () => {
       out,
     );
     expect(imported.code).toBe(0);
-    expect(imported.out).toContain(
+    expect(flat(imported.out)).toContain(
       '8 request(s) in 1 session(s); 3 entries without usage skipped, 1 repeated or aggregate entries merged, 1 prompt rewrite(s) inferred',
     );
     const reconciled = run('reconcile', out);
     expect(reconciled.code).toBe(0);
-    expect(reconciled.out).toContain('8 of 8 turns with reported usage match');
+    expect(flat(reconciled.out)).toContain('8 of 8 turns with reported usage match');
   });
 
   it('writes the trace to stdout and the summary to stderr when no file is named', () => {
@@ -244,7 +247,7 @@ describe('built cli: provider logs', () => {
     writeFileSync(out, imported.out);
     const reconciled = run('reconcile', out, '--profile', 'generic-automatic');
     expect(reconciled.code).toBe(0);
-    expect(reconciled.out).toContain('5 of 5 turns with reported usage match');
+    expect(flat(reconciled.out)).toContain('5 of 5 turns with reported usage match');
   });
 
   it('imports OpenTelemetry spans to the same turns as the messages log', () => {
@@ -325,6 +328,8 @@ describe('built cli: experiments and examples', () => {
     const table = run('replay', shipped, '--all');
     expect(table.out).toContain('+ keep-alive $0.5214 (16 pings)');
     expect(table.out.split('\n').filter((l) => /^ +ping syn-/.test(l))).toHaveLength(16);
-    expect(run('reconcile', shipped).out).toContain('35 of 35 turns with reported usage match');
+    expect(flat(run('reconcile', shipped).out)).toContain(
+      '35 of 35 turns with reported usage match',
+    );
   });
 });

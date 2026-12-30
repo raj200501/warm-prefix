@@ -25,7 +25,16 @@ import {
   type Command,
 } from './commands.js';
 import { DEFAULT_RUN_PRIOR, fitSurvival } from './estimator.js';
-import { ledgerSummary, ledgerTable, notes, percent, table, usd, type Cell } from './format.js';
+import {
+  ledgerSummary,
+  ledgerTable,
+  notes,
+  percent,
+  table,
+  usd,
+  wrap,
+  type Cell,
+} from './format.js';
 import {
   chooseLifetime,
   economics,
@@ -118,7 +127,10 @@ function optimalCommand(args: Args, io: Io): number {
   }
   io.out(notes('assumptions', best.ledger.assumptions));
   io.out(
-    '  - The optimum knows the whole session in advance; no online policy can be expected to reach it.',
+    wrap(
+      '  - The optimum knows the whole session in advance; no online policy can be expected to reach it.',
+      '    ',
+    ),
   );
   return 0;
 }
@@ -177,12 +189,14 @@ function regretCommand(args: Args, io: Io): number {
   );
   io.out('');
   io.out(
-    `break-even: horizon ${String(horizon)} turns, hysteresis ${String(hysteresis)}. ` +
-      `break-even-survival: run lengths fitted on ${String(curve.sessions)} session(s)` +
-      (corpusPath === undefined
-        ? ' of this file (in-sample; pass --corpus for a held-out fit).'
-        : '.') +
-      ` break-even-bayes: prior of ${String(DEFAULT_RUN_PRIOR.weight)} run of ${String(DEFAULT_RUN_PRIOR.meanRun)} turns, updated during the session; no corpus.`,
+    wrap(
+      `break-even: horizon ${String(horizon)} turns, hysteresis ${String(hysteresis)}. ` +
+        `break-even-survival: run lengths fitted on ${String(curve.sessions)} session(s)` +
+        (corpusPath === undefined
+          ? ' of this file (in-sample; pass --corpus for a held-out fit).'
+          : '.') +
+        ` break-even-bayes: prior of ${String(DEFAULT_RUN_PRIOR.weight)} run of ${String(DEFAULT_RUN_PRIOR.meanRun)} turns, updated during the session; no corpus.`,
+    ),
   );
   return 0;
 }
@@ -275,9 +289,11 @@ function breakevenCommand(args: Args, io: Io): number {
     }
     io.out(header);
     io.out(
-      `switching ${from.id} -> ${to.id} with a ${String(prompt)}-token prompt ` +
-        `(${String(state.current.warmTokens)} warm on ${from.id}, ${String(candidate.warmTokens)} on ${to.id}): ` +
-        `${turnsText('cheaper', result.turns)} (${result.method})`,
+      wrap(
+        `switching ${from.id} -> ${to.id} with a ${String(prompt)}-token prompt ` +
+          `(${String(state.current.warmTokens)} warm on ${from.id}, ${String(candidate.warmTokens)} on ${to.id}): ` +
+          `${turnsText('cheaper', result.turns)} (${result.method})`,
+      ),
     );
     io.out('');
     io.out(table(['turns', `stay on ${from.id}`, `move to ${to.id}`, 'cheaper'], rows));
@@ -311,8 +327,10 @@ function breakevenCommand(args: Args, io: Io): number {
     }
     io.out(header);
     io.out(
-      `compacting ${String(state.promptTokens - state.stableTokens)} tokens of history to ${String(state.summaryTokens)} on ${model.id}: ` +
-        `${turnsText('pays', result.turns)} after the compaction (${result.method})`,
+      wrap(
+        `compacting ${String(state.promptTokens - state.stableTokens)} tokens of history to ${String(state.summaryTokens)} on ${model.id}: ` +
+          `${turnsText('pays', result.turns)} after the compaction (${result.method})`,
+      ),
     );
     io.out(
       `one-time cost ${usd(result.oneTimeCost, 6)}, then ${usd(result.savingPerTurn, 6)} saved per turn`,
@@ -352,8 +370,10 @@ function breakevenCommand(args: Args, io: Io): number {
     }
     io.out(header);
     io.out(
-      `a worker on a written brief (${child.id}) instead of a fork of the ${String(state.parentPromptTokens)}-token parent (${parent.id}): ` +
-        `${turnsText('cheaper', result.turns)} (${result.method})`,
+      wrap(
+        `a worker on a written brief (${child.id}) instead of a fork of the ${String(state.parentPromptTokens)}-token parent (${parent.id}): ` +
+          `${turnsText('cheaper', result.turns)} (${result.method})`,
+      ),
     );
     io.out('');
     io.out(
@@ -486,10 +506,14 @@ function keepaliveCommand(args: Args, io: Io): number {
     return 0;
   }
   io.out(
-    `profile ${profile.id} (as of ${profile.asOf}), ${model.id}, ${String(warm)} tokens cached with lifetime ${lifetime}`,
+    wrap(
+      `profile ${profile.id} (as of ${profile.asOf}), ${model.id}, ${String(warm)} tokens cached with lifetime ${lifetime}`,
+    ),
   );
   io.out(
-    `one ping costs ${usd(e.pingCost, 6)}, one miss costs ${usd(e.missCost, 6)}; pings go out every ${(e.intervalMs / 1_000).toFixed(0)} s`,
+    wrap(
+      `one ping costs ${usd(e.pingCost, 6)}, one miss costs ${usd(e.missCost, 6)}; pings go out every ${(e.intervalMs / 1_000).toFixed(0)} s`,
+    ),
   );
   io.out('');
   const describe = (p: KeepAlivePlan): string =>
@@ -534,8 +558,10 @@ function keepaliveCommand(args: Args, io: Io): number {
   );
   io.out('');
   io.out(
-    `rent-or-buy guarantee: cost <= ${rentOrBuyLimit(e).ratio.toFixed(3)} x hindsight optimum for any gap ` +
-      '(plus one ping for a request inside the safety margin).',
+    wrap(
+      `rent-or-buy guarantee: cost <= ${rentOrBuyLimit(e).ratio.toFixed(3)} x hindsight optimum for any gap ` +
+        '(plus one ping for a request inside the safety margin).',
+    ),
   );
   if (choice) {
     io.out('');

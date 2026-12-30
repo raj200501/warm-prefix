@@ -10,6 +10,9 @@ import { parseDuration, parseGapModel, runs } from '../src/cli-analysis.js';
 import { loadProfile, optimalSchedule, parseTrace, replay } from '../src/index.js';
 import type { Regret } from '../src/index.js';
 
+/** Output with every run of white space as one blank, so a wrapped line reads as one. */
+const unwrapped = (text: string): string => text.replace(/\s+/g, ' ');
+
 const examples = new URL('../examples/traces/', import.meta.url).pathname;
 const detour = `${examples}detour.jsonl`;
 
@@ -265,7 +268,7 @@ describe('cli: breakeven', () => {
       '4000',
     );
     expect(r.code).toBe(0);
-    expect(r.out).toContain(
+    expect(unwrapped(r.out)).toContain(
       'compacting 117000 tokens of history to 4000 on syn-large: pays from turn 4',
     );
     expect(r.out).toContain('one-time cost $0.128375, then $0.056500 saved per turn');
@@ -292,7 +295,7 @@ describe('cli: breakeven', () => {
       '--summary',
       '117000',
     );
-    expect(flat.out).toContain(
+    expect(unwrapped(flat.out)).toContain(
       'compacting 117000 tokens of history to 117000 on syn-large: never pays after the compaction',
     );
   });

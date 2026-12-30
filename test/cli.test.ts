@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { main } from '../src/cli.js';
 import type { Ledger } from '../src/index.js';
 
+/** Output with every run of white space as one blank, so a wrapped line reads as one. */
+const flat = (text: string): string => text.replace(/\s+/g, ' ');
+
 const fixtures = new URL('./fixtures/', import.meta.url).pathname;
 const examples = new URL('../examples/traces/', import.meta.url).pathname;
 
@@ -19,7 +22,7 @@ describe('cli: replay and reconcile', () => {
     expect(r.out).toContain('session detour: 8 turns, 3 model switches');
     expect(r.out).toContain('total $0.132887');
     expect(r.out).toContain('assumptions:');
-    expect(r.out).toContain('as of 2026-12-30 (synthetic profile)');
+    expect(flat(r.out)).toContain('as of 2026-12-30 (synthetic profile)');
   });
 
   it('emits the ledger as JSON', () => {
@@ -33,7 +36,7 @@ describe('cli: replay and reconcile', () => {
     expect(run('reconcile', `${fixtures}reconcile-explicit.jsonl`).code).toBe(0);
     const bad = run('reconcile', `${fixtures}reconcile-explicit-miss.jsonl`);
     expect(bad.code).toBe(1);
-    expect(bad.out).toContain('7 of 8 turns with reported usage match');
+    expect(flat(bad.out)).toContain('7 of 8 turns with reported usage match');
     expect(bad.out).toContain('4550 -> 0 (-4550)');
   });
 
