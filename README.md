@@ -10,7 +10,8 @@ One decision, on a synthetic price sheet: a session with a 100,000-token prompt,
 of it cached, can move to a model that costs one fifth as much per token.
 
 ```bash
-npx warm-prefix breakeven switch --from syn-large --to syn-medium --prompt 100000 --growth 2000 --output 500
+npx warm-prefix breakeven switch --from syn-large --to syn-medium \
+  --prompt 100000 --growth 2000 --output 500
 ```
 
 ```text
@@ -111,8 +112,9 @@ The cache state machine, for one model and one prompt prefix:
      +----+                                                         +------------+
    request on another model:                        request on this model before expiry:
    this entry is untouched; the other               billed the cached-read price for the
-   model's own entry for the same                   prefix; the lifetime starts again; only
-   prefix starts COLD                               what follows the prefix is written
+   model's own entry for the same                   prefix; the lifetime starts again;
+   prefix starts COLD                               only what follows the prefix is
+                                                    written
 ```
 
 A prompt is a sequence of segments, so a session is a set of paths in a prefix tree and a
@@ -244,7 +246,8 @@ errors exit with status 2, bad input with status 1 and a one-line message.
 A harness that only logs the usage object of each response can still be checked:
 
 ```bash
-npx warm-prefix import test/fixtures/usage-messages.jsonl --format messages --out trace.jsonl
+npx warm-prefix import test/fixtures/usage-messages.jsonl --format messages \
+  --out trace.jsonl
 ```
 
 ```bash
@@ -288,7 +291,7 @@ import {
 const profile = loadProfile('generic-explicit');
 const [session] = parseTrace(readFileSync('examples/traces/detour.jsonl', 'utf8'));
 
-// What the session cost as recorded, and under two other assignments of models to turns.
+// The cost as recorded, and under two other assignments of models to turns.
 const recorded = replay(session, profile);
 const allSmall = reprice(
   session,
@@ -688,7 +691,8 @@ npx warm-prefix profiles
 ```
 
 ```bash
-npx warm-prefix replay examples/traces/detour.jsonl --profile claude-api-2026-12-30 --alias syn-large=claude-opus-5-6 --alias syn-medium=claude-sonnet-5-6
+npx warm-prefix replay examples/traces/detour.jsonl --profile claude-api-2026-12-30 \
+  --alias syn-large=claude-opus-5-6 --alias syn-medium=claude-sonnet-5-6
 ```
 
 The loader rejects a sheet whose cached-read price is above its input price or above a write
