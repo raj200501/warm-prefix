@@ -42,6 +42,8 @@ First public version.
 - Replay folds cache entries that a deeper entry makes redundant, so a session that only
   appends replays in linear time (10,000 turns in about 15 ms instead of 2.9 s, E8) with an
   unchanged ledger.
+- `npm run figure` draws `docs/figures/regret.svg`, the results figure of the README, from the
+  committed results of E2; a test fails when the figure no longer matches them.
 - An error in the content of a trace, a usage log or a profile file names the file.
 - The property tests run on one fixed seed by default; `WARM_PREFIX_FC_SEED` picks another one,
   or `random` for a new seed per property.

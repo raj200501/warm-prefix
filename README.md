@@ -36,6 +36,11 @@ policies on synthetic sessions, with the full tables in
 times the hindsight optimum under the `generic-explicit` profile, and routing that ignores the
 cache 1.04 to 1.07 times.
 
+![Cost of six routing policies relative to the hindsight optimum, on three kinds of synthetic session](docs/figures/regret.svg)
+
+`npm run figure` draws this from `bench/results/E2.json`, and a test fails when the figure no
+longer matches those results.
+
 TypeScript, ESM, Node 20 or later, no runtime dependencies. Everything runs offline; no API
 key is needed and no request is ever sent to a provider.
 

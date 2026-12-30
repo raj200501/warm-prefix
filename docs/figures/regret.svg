@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 434" width="820" height="434" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+<title id="title">Cost of six routing policies relative to the hindsight optimum</title>
+<desc id="desc">Simulation on synthetic sessions: profile generic-explicit, seed 1, from bench/results/E2.json. always-frontier: interactive 1.676, implementation 2.694, mission 3.702; cache-blind: interactive 1.070, implementation 1.045, mission 1.036; compaction-only: interactive 1.537, implementation 1.879, mission 1.730; break-even: interactive 1.114, implementation 1.217, mission 1.143; break-even-survival: interactive 1.124, implementation 1.058, mission 1.060; break-even-bayes: interactive 1.111, implementation 1.083, mission 1.068.</desc>
+<rect width="820" height="434" fill="#ffffff"/>
+<text x="16" y="28" fill="#191919" font-size="15" font-weight="600">Cost of six routing policies relative to the hindsight optimum</text>
+<text x="16" y="48" fill="#666666" font-size="12">Simulation on synthetic sessions: profile generic-explicit, seed 1, from bench/results/E2.json.</text>
+<text x="622" y="82" fill="#666666" font-size="12" text-anchor="end" textLength="69" lengthAdjust="spacingAndGlyphs">interactive</text>
+<circle cx="541" cy="78" r="6.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="735" y="82" fill="#666666" font-size="12" text-anchor="end" textLength="88" lengthAdjust="spacingAndGlyphs">implementation</text>
+<rect x="629" y="72" width="12" height="12" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="805" y="82" fill="#666666" font-size="12" text-anchor="end" textLength="44" lengthAdjust="spacingAndGlyphs">mission</text>
+<path d="M749 70.5L756.5 78L749 85.5L741.5 78Z" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<line x1="190" y1="96" x2="190" y2="372" stroke="#666666" stroke-width="1"/>
+<text x="190" y="390" fill="#666666" font-size="12" text-anchor="middle">1x</text>
+<line x1="303.3" y1="96" x2="303.3" y2="372" stroke="#e4e4e4" stroke-width="1"/>
+<text x="303.3" y="390" fill="#666666" font-size="12" text-anchor="middle">2x</text>
+<line x1="416.7" y1="96" x2="416.7" y2="372" stroke="#e4e4e4" stroke-width="1"/>
+<text x="416.7" y="390" fill="#666666" font-size="12" text-anchor="middle">3x</text>
+<line x1="530" y1="96" x2="530" y2="372" stroke="#e4e4e4" stroke-width="1"/>
+<text x="530" y="390" fill="#666666" font-size="12" text-anchor="middle">4x</text>
+<text x="190" y="412" fill="#666666" font-size="12">cost / hindsight optimum (1x is the optimum; lower is better)</text>
+<text x="16" y="123" fill="#191919">always-frontier</text>
+<circle cx="266.6" cy="106" r="6.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="622" y="123" fill="#191919" text-anchor="end">1.676</text>
+<rect x="376" y="113" width="12" height="12" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="735" y="123" fill="#191919" text-anchor="end">2.694</text>
+<path d="M496.2 124.5L503.7 132L496.2 139.5L488.7 132Z" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<text x="805" y="123" fill="#191919" text-anchor="end">3.702</text>
+<line x1="16" y1="142" x2="805" y2="142" stroke="#e4e4e4" stroke-width="1"/>
+<text x="16" y="169" fill="#191919">cache-blind</text>
+<circle cx="197.9" cy="152" r="6.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="622" y="169" fill="#191919" text-anchor="end">1.070</text>
+<rect x="189.1" y="159" width="12" height="12" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="735" y="169" fill="#191919" text-anchor="end">1.045</text>
+<path d="M194.1 170.5L201.6 178L194.1 185.5L186.6 178Z" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<text x="805" y="169" fill="#191919" text-anchor="end">1.036</text>
+<line x1="16" y1="188" x2="805" y2="188" stroke="#e4e4e4" stroke-width="1"/>
+<text x="16" y="215" fill="#191919">compaction-only</text>
+<circle cx="250.9" cy="198" r="6.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="622" y="215" fill="#191919" text-anchor="end">1.537</text>
+<rect x="283.6" y="205" width="12" height="12" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="735" y="215" fill="#191919" text-anchor="end">1.879</text>
+<path d="M272.7 216.5L280.2 224L272.7 231.5L265.2 224Z" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<text x="805" y="215" fill="#191919" text-anchor="end">1.730</text>
+<line x1="16" y1="234" x2="805" y2="234" stroke="#e4e4e4" stroke-width="1"/>
+<text x="16" y="261" fill="#191919">break-even</text>
+<circle cx="202.9" cy="244" r="6.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="622" y="261" fill="#191919" text-anchor="end">1.114</text>
+<rect x="208.6" y="251" width="12" height="12" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="735" y="261" fill="#191919" text-anchor="end">1.217</text>
+<path d="M206.2 262.5L213.7 270L206.2 277.5L198.7 270Z" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<text x="805" y="261" fill="#191919" text-anchor="end">1.143</text>
+<line x1="16" y1="280" x2="805" y2="280" stroke="#e4e4e4" stroke-width="1"/>
+<text x="16" y="307" fill="#191919">break-even-survival</text>
+<circle cx="204.1" cy="290" r="6.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="622" y="307" fill="#191919" text-anchor="end">1.124</text>
+<rect x="190.6" y="297" width="12" height="12" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="735" y="307" fill="#191919" text-anchor="end">1.058</text>
+<path d="M196.8 308.5L204.3 316L196.8 323.5L189.3 316Z" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<text x="805" y="307" fill="#191919" text-anchor="end">1.060</text>
+<line x1="16" y1="326" x2="805" y2="326" stroke="#e4e4e4" stroke-width="1"/>
+<text x="16" y="353" fill="#191919">break-even-bayes</text>
+<circle cx="202.6" cy="336" r="6.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="622" y="353" fill="#191919" text-anchor="end">1.111</text>
+<rect x="193.4" y="343" width="12" height="12" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="735" y="353" fill="#191919" text-anchor="end">1.083</text>
+<path d="M197.7 354.5L205.2 362L197.7 369.5L190.2 362Z" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<text x="805" y="353" fill="#191919" text-anchor="end">1.068</text>
+</svg>
