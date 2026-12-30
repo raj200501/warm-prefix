@@ -42,6 +42,7 @@ First public version.
 - Replay folds cache entries that a deeper entry makes redundant, so a session that only
   appends replays in linear time (10,000 turns in about 15 ms instead of 2.9 s, E8) with an
   unchanged ledger.
+- `docs/PAPER.md`, a short technical report on the method and the committed results.
 - `npm run figure` draws `docs/figures/regret.svg`, the results figure of the README, from the
   committed results of E2; a test fails when the figure no longer matches them.
 - An error in the content of a trace, a usage log or a profile file names the file.

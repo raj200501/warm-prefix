@@ -34,3 +34,34 @@ describe('docs/figures/regret.svg', () => {
     expect(committed).toContain('Simulation on synthetic sessions');
   });
 });
+
+describe('docs/PAPER.md', () => {
+  it('has the committed ratios of E2 in its table', () => {
+    const paper = readFileSync(join(root, 'docs', 'PAPER.md'), 'utf8');
+    const e2 = JSON.parse(readFileSync(join(root, 'bench', 'results', 'E2.json'), 'utf8')) as {
+      tables: { header: string[]; rows: string[][] }[];
+    };
+    const table = e2.tables[0]!;
+    const at = (name: string): number => table.header.indexOf(name);
+    const ratio = (policy: string, kind: string): string =>
+      table.rows.find(
+        (r) =>
+          r[at('profile')] === 'generic-explicit' &&
+          r[at('policy')] === policy &&
+          r[at('scenario')] === kind,
+      )?.[at('cost / optimum')] ?? 'missing';
+    const policies = [
+      'always-frontier',
+      'cache-blind',
+      'compaction-only',
+      'break-even',
+      'break-even-survival',
+      'break-even-bayes',
+    ];
+    for (const policy of policies) {
+      const cells = ['interactive', 'implementation', 'mission'].map((k) => ratio(policy, k));
+      const row = new RegExp(`\\| ${policy} +\\| ${cells.join(' +\\| ')} +\\|`);
+      expect(paper).toMatch(row);
+    }
+  });
+});

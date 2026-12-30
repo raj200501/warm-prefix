@@ -738,6 +738,8 @@ Not done yet:
 
 ## Documentation
 
+- [docs/PAPER.md](docs/PAPER.md): a short technical report: the problem, the method, the
+  evaluation on the committed results, the limitations and related work.
 - [docs/TRACE.md](docs/TRACE.md): the trace format and the usage-log import rules.
 - [docs/DESIGN.md](docs/DESIGN.md): the cache rules stated exactly, the scheduler's state
   abstraction, dominance and complexity, and the design decisions.
