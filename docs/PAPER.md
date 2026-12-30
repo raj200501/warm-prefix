@@ -95,7 +95,7 @@ model on any turn are within 1.217 of the optimum, while the rule that never cha
 at 1.676 or more and the one that changes it only where the prompt is rewritten at 1.537 or
 more. Among the four, `cache-blind` is the cheapest on this sheet. E7 asks why: given the true length of
 every stretch, the break-even rule is at 1.060 to 1.092 times the optimum, still above
-`cache-blind` in most rows, so the remaining gap is not an estimation error alone. On the
+`cache-blind` for all three kinds of session, so the remaining gap is not an estimation error alone. On the
 `generic-automatic` sheet, where a switch loses less, `cache-blind` and `break-even` are both
 at 1.005 to 1.009.
 
