@@ -92,8 +92,10 @@ const SCRIPT = [
   step('report to the user', 3, 60, 200, 1_000),
 ];
 const latency = (out) => 1_500 + 12 * out; // how long the mock model takes to answer
+// One row per request, 88 columns at most; the routing decision goes on a line of its own.
 const cells = (k, time, label, model, read, write, cost, note) =>
-  `${String(k).padStart(3)}  ${time.padStart(7)}  ${label.padEnd(36)}  ${model.padEnd(10)}  ${read.padStart(7)}  ${write.padStart(7)}  ${cost.padStart(7)}  ${note}`.trimEnd();
+  `${String(k).padStart(2)}  ${time.padStart(7)}  ${label.padEnd(36)}  ${model.padEnd(10)}  ${read.padStart(7)}  ${write.padStart(7)}  ${cost.padStart(7)}`.trimEnd() +
+  (note === '' ? '' : `\n      ${note}`);
 
 /* ------------------------------------------------------------- the mock provider */
 
@@ -265,9 +267,9 @@ SCRIPT.forEach((s, k) => {
   //    know when the user comes back.
   if (k > 0) {
     if (s.waitFor === 'user') {
-      const plan = planKeepAlive(current, { kind: 'unknown' }, 'user is away, return time unknown');
+      const plan = planKeepAlive(current, { kind: 'unknown' }, 'user is away');
       rows.push(
-        `      user is away: ${plan.rule}, at most ${String(plan.pings)} pings (worst case ${plan.competitiveRatio.toFixed(2)}x the best choice in hindsight)`,
+        `      user is away: ${plan.rule}, at most ${String(plan.pings)} pings (at worst ${plan.competitiveRatio.toFixed(2)}x the optimum)`,
       );
     } else if (s.waitMs >= TTL - latency(SCRIPT[k - 1].out)) {
       planKeepAlive(
@@ -335,7 +337,7 @@ SCRIPT.forEach((s, k) => {
       if (decision.savings > pings) {
         note = `switch: saves ${usd(Math.round(decision.savings - pings))} over ${plural(batch.turns, 'turn')}`;
         if (survives && keep.pings > 0) {
-          planKeepAlive(current, away, `kept for the return from ${candidate.id}`);
+          planKeepAlive(current, away, `for the return from ${candidate.id}`);
           note += `; ${plural(keep.pings, 'ping')} to keep ${current.id} warm`;
         }
         current = candidate;
@@ -382,7 +384,8 @@ SCRIPT.forEach((s, k) => {
 console.log(
   'Mock harness run. Synthetic session, simulated provider, profile "generic-explicit".\n',
 );
-console.log(cells('#', 'time', 'step', 'model', 'read', 'write', 'cost', 'decision'));
+console.log(cells('#', 'time', 'step', 'model', 'read', 'write', 'cost', ''));
+console.log('      (under a step: the routing decision for it, then the pings sent after it)');
 for (const r of rows) console.log(r);
 
 const live = [...turnCosts, ...pingCosts].reduce(wp.addCost, 0);
@@ -398,13 +401,13 @@ const noPings = { ...recorded };
 delete noPings.keepAlives;
 const best = wp.optimalSchedule(noPings, profile);
 const line = (label, value, remark) =>
-  console.log(`${label.padEnd(46)} ${value.padStart(9)}  ${remark}`.trimEnd());
+  console.log(`${label.padEnd(40)} ${value.padStart(9)}  ${remark}`.trimEnd());
 
 console.log('');
 line(
   'live bill (provider usage x price sheet)',
   usd(live),
-  `${String(turnCosts.length)} requests, ${String(pingCosts.length)} keep-alive pings (${usd(pingCosts.reduce(wp.addCost, 0))})`,
+  `${String(turnCosts.length)} requests, ${String(pingCosts.length)} pings (${usd(pingCosts.reduce(wp.addCost, 0))})`,
 );
 line(
   'replay of the trace this run wrote',

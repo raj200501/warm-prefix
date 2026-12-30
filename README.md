@@ -359,22 +359,26 @@ npm run harness
 ```
 
 ```text
-  #     time  step                                  model          read    write     cost  decision
- 21    3m50s  edit scripts/migrate_config.py        syn-medium   59,620    2,050  $0.0125  stay: syn-large would cost $0.2321 more over 2 turns
-      ping syn-large at 5m47s: read 37,420, $0.0187 (kept for the return from syn-medium)
+ #     time  step                                  model          read    write     cost
+21    3m50s  edit scripts/migrate_config.py        syn-medium   59,620    2,050  $0.0125
+      stay: syn-large would cost $0.2321 more over 2 turns
+      ping syn-large at 5m47s: read 37,420, $0.0187 (for the return from syn-medium)
       ping syn-medium at 8m45s: read 61,670, $0.0062 (tool runs 6m20s)
- 22   10m21s  read the test log                     syn-medium   61,670    4,600  $0.0128  stay: syn-large would cost $0.1960 more over 1 turn
- 23   10m26s  diagnose two failing tests            syn-large    37,420   29,130  $0.2283  needs judgement
- 24   10m43s  fix src/config/loader.py              syn-medium   66,270    2,480  $0.0132  switch: saves $0.0730 over 3 turns; 1 ping to keep syn-large warm
+22   10m21s  read the test log                     syn-medium   61,670    4,600  $0.0128
+      stay: syn-large would cost $0.1960 more over 1 turn
+23   10m26s  diagnose two failing tests            syn-large    37,420   29,130  $0.2283
+      needs judgement
+24   10m43s  fix src/config/loader.py              syn-medium   66,270    2,480  $0.0132
+      switch: saves $0.0730 over 3 turns; 1 ping to keep syn-large warm
 ```
 
 ```text
-live bill (provider usage x price sheet)         $2.2179  35 requests, 16 keep-alive pings ($0.5214)
-replay of the trace this run wrote               $2.2179  identical on every request and ping
-reconcile against the reported usage               35/35  turns match
-same routing without keep-alive pings            $2.8635
-every turn on syn-large, no pings                $3.4857
-hindsight optimum over models, no pings          $2.8116  6 switches
+live bill (provider usage x price sheet)   $2.2179  35 requests, 16 pings ($0.5214)
+replay of the trace this run wrote         $2.2179  identical on every request and ping
+reconcile against the reported usage         35/35  turns match
+same routing without keep-alive pings      $2.8635
+every turn on syn-large, no pings          $3.4857
+hindsight optimum over models, no pings    $2.8116  6 switches
 ```
 
 The replay prices all 35 requests and 16 pings exactly as the mock provider billed them; the

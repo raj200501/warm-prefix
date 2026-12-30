@@ -309,6 +309,7 @@ describe('built cli: experiments and examples', () => {
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('identical on every request and ping');
+    expect(r.stdout.split('\n').filter((line) => line.length > 88)).toEqual([]);
     expect(r.stdout).toMatch(/35\/35 +turns match/);
     expect(r.stdout).not.toContain('DIFFERS');
     // The run is deterministic, and examples/traces/harness.jsonl is its trace.
