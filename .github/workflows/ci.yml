@@ -40,7 +40,8 @@ jobs:
       - run: npm run harness
 
   properties:
-    # The property tests with five to ten times the cases of the default run. Rare inputs are
+    # The property tests with five to ten times the cases of the default run and a seed that
+    # is new on every run (the run number, so a failure can be repeated). Rare inputs are
     # where the cache rules and the closed forms have gone wrong before; the time limit turns
     # a search that does not end into a failure.
     name: property tests, more cases
@@ -57,3 +58,4 @@ jobs:
         env:
           WARM_PREFIX_FC_RUNS: '20000'
           WARM_PREFIX_FC_SCALE: '5'
+          WARM_PREFIX_FC_SEED: ${{ github.run_number }}

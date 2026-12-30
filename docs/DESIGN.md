@@ -428,6 +428,11 @@ are reported at all. The rules are listed in `docs/TRACE.md`.
 - Long sessions: a generated 10,000-turn session and 10,000 turns that only ever append are
   each replayed inside a time bound of one second, and every ledger total is recomputed with
   BigInt from token counts and prices.
+- Seeds: every property of a run draws from one fast-check seed, fixed by default
+  (`test/setup.ts`). A reader's first `npm test` therefore runs exactly the cases CI ran and
+  cannot fail on a new one. Exploration is kept apart from that run: the second CI job takes
+  its run number as the seed, and `WARM_PREFIX_FC_SEED` sweeps any range. A case found that way
+  is written out as a test of its own.
 - Termination: no function of the library searches without a bound. The closed-form
   break-even search (D15) is tested on polynomials whose leading terms are rounding residues,
   where the roots lie anywhere up to far beyond 2^53, and on the session that first showed

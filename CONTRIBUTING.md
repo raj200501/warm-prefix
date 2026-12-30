@@ -37,10 +37,21 @@ WARM_PREFIX_FC_RUNS=20000 WARM_PREFIX_FC_SCALE=5 npm test
 That takes about 45 seconds on four cores, against 15 for the default budgets. CI runs it on
 every push as a second job, with a time limit.
 
+Every property of a run draws its cases from one seed. The default seed is fixed
+(`test/setup.ts`), so `npm test` checks the same cases on every machine and a first run cannot
+fail on a case CI has not seen. New cases come from other seeds: the second CI job uses its run
+number, and a sweep over many seeds is a loop.
+
+```bash
+for seed in $(seq 1 300); do WARM_PREFIX_FC_SEED=$seed timeout 600 npx vitest run || break; done
+```
+
+`WARM_PREFIX_FC_SEED=random` draws a new seed for every property, as fast-check does by itself.
+
 Rare cases matter here. The session in `test/fixtures/policy-equal-read-price.json`, on which
 the break-even search once did not end, turned up once in 360,000 random sessions of the
 policy property. A failing property prints its seed and path; add the case it found as a
-test of its own.
+test of its own, with the input written out, so that it no longer depends on a seed.
 
 `npm ci` and `npm install` work from the committed lockfile as they are. When a development
 dependency changes, regenerate the lockfile with `npm install --legacy-peer-deps`: the resolver
