@@ -2,7 +2,7 @@
  * The results figure of the README is what `npm run figure` draws from the committed results.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -36,6 +36,19 @@ describe('docs/figures/regret.svg', () => {
 });
 
 describe('docs/PAPER.md', () => {
+  it('states no number that is not in the committed results or the harness output', () => {
+    const paper = readFileSync(join(root, 'docs', 'PAPER.md'), 'utf8').split('## References')[0]!;
+    const results = readdirSync(join(root, 'bench', 'results'))
+      .map((name) => readFileSync(join(root, 'bench', 'results', name), 'utf8'))
+      .join('\n');
+    const harness = spawnSync(process.execPath, [join(root, 'examples', 'harness.mjs')], {
+      encoding: 'utf8',
+    }).stdout;
+    const numbers = [...new Set(paper.match(/\$?\d+\.\d+%?|\b\d{4,}\b/g) ?? [])];
+    expect(numbers.length).toBeGreaterThan(30);
+    expect(numbers.filter((n) => !results.includes(n) && !harness.includes(n))).toEqual([]);
+  });
+
   it('has the committed ratios of E2 in its table', () => {
     const paper = readFileSync(join(root, 'docs', 'PAPER.md'), 'utf8');
     const e2 = JSON.parse(readFileSync(join(root, 'bench', 'results', 'E2.json'), 'utf8')) as {
