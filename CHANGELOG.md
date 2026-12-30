@@ -43,6 +43,10 @@ First public version.
   appends replays in linear time (10,000 turns in about 15 ms instead of 2.9 s, E8) with an
   unchanged ledger.
 - An error in the content of a trace, a usage log or a profile file names the file.
+- The property tests run on one fixed seed by default; `WARM_PREFIX_FC_SEED` picks another one,
+  or `random` for a new seed per property.
+- `test/docs.test.ts` checks the Markdown files: relative links, anchors, repository paths and
+  the width of code blocks. `test/cli-options.test.ts` covers the options no other test used.
 - `--compact-at`, `--summary-tokens`, `--ping-output` and `--hysteresis` refuse a negative value
   by name, and `--horizon` anything but a whole number of turns; before, such a value was taken
   as given.

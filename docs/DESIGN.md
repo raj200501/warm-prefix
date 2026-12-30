@@ -476,3 +476,13 @@ command line.
 index is rebuilt from every result file found there, so `bench --only E1` replaces one
 experiment and keeps the others listed; when the files come from different runs the index
 says so per row instead of printing one date and machine for all of them.
+
+Prose in what the commands print breaks at 88 columns with an indented continuation, the
+width a code block on GitHub shows without cutting it off. A table is as wide as its columns
+and `--json` output is not broken. The same limit holds for the code blocks of the Markdown
+files, where `test/docs.test.ts` enforces it; a JSONL example is exempt, because a record is
+one line whatever its length.
+
+A message about the content of a file starts with the path of the file, and a usage error
+names the option it is about. A count of tokens or turns that is negative is refused, not
+passed on to the arithmetic.
