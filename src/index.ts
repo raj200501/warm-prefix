@@ -34,5 +34,15 @@ export * from './estimator.js';
 export * from './policy.js';
 export * from './compaction.js';
 export * from './synth.js';
+export {
+  IMPORT_FORMATS,
+  importUsageLog,
+  parseLog,
+  recordsFromChatLog,
+  recordsFromMessagesLog,
+  recordsFromOtelSpans,
+  sessionsFromUsage,
+} from './adapters.js';
+export type { ImportFormat, ImportOptions, ImportResult, UsageRecord } from './adapters.js';
 export { renderReport } from './report.js';
 export type { ReportInput, ReportRow } from './report.js';

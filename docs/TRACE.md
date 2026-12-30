@@ -59,7 +59,9 @@ T turns then has O(T) segments in the file instead of O(T^2).
 - `kind`: one of `system`, `tools`, `history`, `assistant`, `user`, `tool_result`, `summary`,
   `other`. The leading run of `system` and `tools` segments is the stable prefix; a cache
   breakpoint is placed at its end.
-- `tokens`: non-negative integer. Zero is allowed.
+- `tokens`: non-negative integer. Zero is allowed. An empty block never changes a price under
+  the default breakpoint placement; under `tail` placement it counts towards the provider's
+  lookback window like any other block.
 - `hash`: any non-empty string that identifies the content. Two segments are the same block
   when they have the same `kind` and `hash` and follow the same prefix. Nothing about the
   content can be recovered from a trace, and nothing needs to be: only equality matters. The
@@ -95,6 +97,52 @@ independently, each against its own cache state: `warm-prefix replay --session <
 one. Pricing a fork against the parent's warm cache is covered by the fork-versus-spec
 break-even (`warm-prefix breakeven`), not by cross-session replay.
 
+## Importing usage logs
+
+Most harnesses already log what the provider returned for each request: a model name, a time
+and a usage object. `warm-prefix import <log> --format <messages|chat|otel>` turns such a log
+into a trace, so that `reconcile`, `replay` and the counterfactual commands can run on it.
+
+| `--format` | One request is                                                                                           | Token fields read                                                                                                                                                                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `messages` | a response object with a `usage` object, bare or under `response`, `message`, `body`, `data` or `result` | `input_tokens` (uncached remainder), `cache_creation_input_tokens`, `cache_read_input_tokens`, `output_tokens`; the 5-minute and 1-hour split under `cache_creation` selects the lifetime class                                                    |
+| `chat`     | a chat-completion object with a `usage` object, bare or wrapped as above                                 | `prompt_tokens` (cached tokens included), `prompt_tokens_details.cached_tokens`, `completion_tokens`                                                                                                                                               |
+| `otel`     | a span with `gen_ai.usage.input_tokens`, in OTLP/JSON (`resourceSpans`) or as a flat list of spans       | `gen_ai.usage.input_tokens` (cache tokens included unless `--input-excludes-cache`), `gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_write.input_tokens` (or `gen_ai.usage.cache_creation.input_tokens`), `gen_ai.usage.output_tokens` |
+
+The log may be JSON Lines, a JSON array or one JSON object. Every request needs a model and a
+start time (`timestamp`, `created`, `start_time` and similar; ISO 8601, epoch seconds or epoch
+milliseconds; span times in nanoseconds). An end time or a duration is used when present.
+Requests are grouped into sessions by `session_id`, `conversation_id`, `thread_id` (or
+`gen_ai.conversation.id`, then the trace id, for spans); a log without any becomes one session.
+Entries without usage (tool results, user messages, tool-execution spans) are skipped and
+counted. A response id that appears twice (a streamed partial and its final form) is merged,
+and a span whose descendants carry usage is treated as an aggregate and dropped.
+
+A usage log says how large each prompt was and how much of it the provider read from or wrote
+to its cache. It does not say what the prompt contained, so the prompt structure is
+reconstructed under four rules:
+
+1. Requests of one session are ordered by start time; ties keep log order.
+2. The first prompt is a `system` segment holding what the provider cached (written or read)
+   followed by a `user` segment holding the uncached remainder.
+3. A prompt at least as long as the previous one is the previous prompt plus an `assistant`
+   segment of at most the previous output size plus an `other` segment for the rest.
+4. A shorter prompt is a rewrite (compaction, a rewind, a dropped tool result). It keeps as
+   many leading tokens of the previous prompt as the provider reported reading and replaces
+   the rest. Earlier segments are split at that point so that the kept part ends on a segment
+   boundary.
+
+Every turn keeps the provider's numbers under `usage`, so `warm-prefix reconcile` on the
+imported trace compares the profile's rules with what was billed, turn by turn.
+
+What this cannot recover: an edit in the middle of a prompt that leaves it longer (rule 3
+treats it as an append; `reconcile` then shows a read shortfall on that turn), prompts that
+differ in content but not in size, and where the harness placed its cache breakpoints. Under an
+explicit-breakpoint profile the replay assumes breakpoints at the stable prefix, at the tail
+and at the deepest live entry, so a provider read that ends anywhere else shows up as a
+difference in `reconcile` instead of being silently absorbed. A trace written by the harness
+itself, with real segment hashes, has none of these limits and is always preferable.
+
 ## Validation errors
 
 Parsing stops at the first error with the line number, for example:
@@ -107,3 +155,6 @@ line 22.keep is 40 but the previous prompt has only 12 segments
 
 A model name that the profile does not know is reported when the trace is priced, together
 with the model ids the profile does have.
+
+A leading byte order mark is ignored. Blank lines are skipped. A session with no turns is valid
+and costs nothing.

@@ -1,0 +1,601 @@
+{
+ "resourceSpans": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "key": "service.name",
+      "value": {
+       "stringValue": "example-coding-agent"
+      }
+     }
+    ]
+   },
+   "scopeSpans": [
+    {
+     "scope": {
+      "name": "example.instrumentation"
+     },
+     "spans": [
+      {
+       "traceId": "5b8aa5a2d2c872e8321cf37308d69df2",
+       "spanId": "a1b2c3d400000000",
+       "name": "invoke_agent fix-flaky-test",
+       "kind": 1,
+       "startTimeUnixNano": "1793696399000000000",
+       "endTimeUnixNano": "1793696903000000000",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "invoke_agent"
+         }
+        },
+        {
+         "key": "gen_ai.conversation.id",
+         "value": {
+          "stringValue": "fx-explicit"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "40370"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "1260"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "5b8aa5a2d2c872e8321cf37308d69df2",
+       "spanId": "a1b2c3d40000000a",
+       "parentSpanId": "a1b2c3d400000000",
+       "name": "chat syn-large",
+       "kind": 3,
+       "startTimeUnixNano": "1793696400000000000",
+       "endTimeUnixNano": "1793696408000000000",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "synthetic"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "syn-large"
+         }
+        },
+        {
+         "key": "gen_ai.response.model",
+         "value": {
+          "stringValue": "syn-large"
+         }
+        },
+        {
+         "key": "gen_ai.conversation.id",
+         "value": {
+          "stringValue": "fx-explicit"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "3400"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "250"
+         }
+        },
+        {
+         "key": "gen_ai.usage.cache_write.input_tokens",
+         "value": {
+          "intValue": "3400"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "5b8aa5a2d2c872e8321cf37308d69df2",
+       "spanId": "a1b2c3d400000064",
+       "parentSpanId": "a1b2c3d400000000",
+       "name": "execute_tool run_tests",
+       "kind": 1,
+       "startTimeUnixNano": "1793696408200000000",
+       "endTimeUnixNano": "1793696417000000000",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "run_tests"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "5b8aa5a2d2c872e8321cf37308d69df2",
+       "spanId": "a1b2c3d40000000b",
+       "parentSpanId": "a1b2c3d400000000",
+       "name": "chat syn-large",
+       "kind": 3,
+       "startTimeUnixNano": "1793696430000000000",
+       "endTimeUnixNano": "1793696436000000000",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "synthetic"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "syn-large"
+         }
+        },
+        {
+         "key": "gen_ai.response.model",
+         "value": {
+          "stringValue": "syn-large"
+         }
+        },
+        {
+         "key": "gen_ai.conversation.id",
+         "value": {
+          "stringValue": "fx-explicit"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "4550"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "300"
+         }
+        },
+        {
+         "key": "gen_ai.usage.cache_read.input_tokens",
+         "value": {
+          "intValue": "3400"
+         }
+        },
+        {
+         "key": "gen_ai.usage.cache_write.input_tokens",
+         "value": {
+          "intValue": "1150"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "5b8aa5a2d2c872e8321cf37308d69df2",
+       "spanId": "a1b2c3d40000000c",
+       "parentSpanId": "a1b2c3d400000000",
+       "name": "chat syn-medium",
+       "kind": 3,
+       "startTimeUnixNano": "1793696490000000000",
+       "endTimeUnixNano": "1793696495000000000",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "synthetic"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "syn-medium"
+         }
+        },
+        {
+         "key": "gen_ai.response.model",
+         "value": {
+          "stringValue": "syn-medium"
+         }
+        },
+        {
+         "key": "gen_ai.conversation.id",
+         "value": {
+          "stringValue": "fx-explicit"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "5450"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "200"
+         }
+        },
+        {
+         "key": "gen_ai.usage.cache_write.input_tokens",
+         "value": {
+          "intValue": "5450"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "5b8aa5a2d2c872e8321cf37308d69df2",
+       "spanId": "a1b2c3d40000000d",
+       "parentSpanId": "a1b2c3d400000000",
+       "name": "chat syn-large",
+       "kind": 3,
+       "startTimeUnixNano": "1793696550000000000",
+       "endTimeUnixNano": "1793696554000000000",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "synthetic"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "syn-large"
+         }
+        },
+        {
+         "key": "gen_ai.response.model",
+         "value": {
+          "stringValue": "syn-large"
+         }
+        },
+        {
+         "key": "gen_ai.conversation.id",
+         "value": {
+          "stringValue": "fx-explicit"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "6150"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "150"
+         }
+        },
+        {
+         "key": "gen_ai.usage.cache_read.input_tokens",
+         "value": {
+          "intValue": "4550"
+         }
+        },
+        {
+         "key": "gen_ai.usage.cache_write.input_tokens",
+         "value": {
+          "intValue": "1600"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "5b8aa5a2d2c872e8321cf37308d69df2",
+       "spanId": "a1b2c3d400000067",
+       "parentSpanId": "a1b2c3d400000000",
+       "name": "execute_tool run_tests",
+       "kind": 1,
+       "startTimeUnixNano": "1793696554200000000",
+       "endTimeUnixNano": "1793696563000000000",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "run_tests"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "5b8aa5a2d2c872e8321cf37308d69df2",
+       "spanId": "a1b2c3d40000000e",
+       "parentSpanId": "a1b2c3d400000000",
+       "name": "chat syn-large",
+       "kind": 3,
+       "startTimeUnixNano": "1793696860000000000",
+       "endTimeUnixNano": "1793696863000000000",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "synthetic"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "syn-large"
+         }
+        },
+        {
+         "key": "gen_ai.response.model",
+         "value": {
+          "stringValue": "syn-large"
+         }
+        },
+        {
+         "key": "gen_ai.conversation.id",
+         "value": {
+          "stringValue": "fx-explicit"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "7300"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "100"
+         }
+        },
+        {
+         "key": "gen_ai.usage.cache_write.input_tokens",
+         "value": {
+          "intValue": "7300"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "5b8aa5a2d2c872e8321cf37308d69df2",
+       "spanId": "a1b2c3d40000000f",
+       "parentSpanId": "a1b2c3d400000000",
+       "name": "chat syn-large",
+       "kind": 3,
+       "startTimeUnixNano": "1793696870000000000",
+       "endTimeUnixNano": "1793696874000000000",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "synthetic"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "syn-large"
+         }
+        },
+        {
+         "key": "gen_ai.response.model",
+         "value": {
+          "stringValue": "syn-large"
+         }
+        },
+        {
+         "key": "gen_ai.conversation.id",
+         "value": {
+          "stringValue": "fx-explicit"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "3800"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "120"
+         }
+        },
+        {
+         "key": "gen_ai.usage.cache_read.input_tokens",
+         "value": {
+          "intValue": "3000"
+         }
+        },
+        {
+         "key": "gen_ai.usage.cache_write.input_tokens",
+         "value": {
+          "intValue": "800"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "5b8aa5a2d2c872e8321cf37308d69df2",
+       "spanId": "a1b2c3d400000010",
+       "parentSpanId": "a1b2c3d400000000",
+       "name": "chat syn-medium",
+       "kind": 3,
+       "startTimeUnixNano": "1793696880000000000",
+       "endTimeUnixNano": "1793696883000000000",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "synthetic"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "syn-medium"
+         }
+        },
+        {
+         "key": "gen_ai.response.model",
+         "value": {
+          "stringValue": "syn-medium"
+         }
+        },
+        {
+         "key": "gen_ai.conversation.id",
+         "value": {
+          "stringValue": "fx-explicit"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "4620"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "80"
+         }
+        },
+        {
+         "key": "gen_ai.usage.cache_write.input_tokens",
+         "value": {
+          "intValue": "4620"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "5b8aa5a2d2c872e8321cf37308d69df2",
+       "spanId": "a1b2c3d400000011",
+       "parentSpanId": "a1b2c3d400000000",
+       "name": "chat syn-medium",
+       "kind": 3,
+       "startTimeUnixNano": "1793696900000000000",
+       "endTimeUnixNano": "1793696902000000000",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "synthetic"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "syn-medium"
+         }
+        },
+        {
+         "key": "gen_ai.response.model",
+         "value": {
+          "stringValue": "syn-medium"
+         }
+        },
+        {
+         "key": "gen_ai.conversation.id",
+         "value": {
+          "stringValue": "fx-explicit"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "5100"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "60"
+         }
+        },
+        {
+         "key": "gen_ai.usage.cache_read.input_tokens",
+         "value": {
+          "intValue": "4620"
+         }
+        },
+        {
+         "key": "gen_ai.usage.cache_write.input_tokens",
+         "value": {
+          "intValue": "480"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

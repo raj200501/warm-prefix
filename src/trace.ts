@@ -200,12 +200,18 @@ export function validateSession(raw: unknown): Session {
   return session;
 }
 
+/** Removes a leading UTF-8 byte order mark, which JSON.parse rejects. */
+export function stripBom(text: string): string {
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
 /** Parses a JSONL trace file holding one or more sessions. Throws TraceError with a line number. */
 export function parseTrace(text: string): Session[] {
   const sessions: Session[] = [];
   let current: Session | undefined;
   let previous: Segment[] = [];
-  const lines = text.split(/\r?\n/);
+  // Editors and some log shippers put a byte order mark in front of the first line.
+  const lines = stripBom(text).split(/\r?\n/);
   lines.forEach((line, idx) => {
     if (line.trim() === '') return;
     const where = `line ${String(idx + 1)}`;

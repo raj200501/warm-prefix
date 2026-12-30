@@ -37,6 +37,17 @@ export function validateProfile(raw: unknown): Profile {
   if (typeof raw['synthetic'] !== 'boolean') {
     throw new ProfileError('profile.synthetic must be a boolean');
   }
+  const sources = raw['sources'];
+  if (
+    sources !== undefined &&
+    (!Array.isArray(sources) || sources.some((u) => typeof u !== 'string' || u === ''))
+  ) {
+    throw new ProfileError('profile.sources must be an array of non-empty strings');
+  }
+  // Recorded prices are only as good as the page they were read from.
+  if (!raw['synthetic'] && (!Array.isArray(sources) || sources.length === 0)) {
+    throw new ProfileError('a profile with "synthetic": false must list its sources');
+  }
   const cache = raw['cache'];
   if (!isObject(cache)) throw new ProfileError('profile.cache must be an object');
   if (cache['mode'] !== 'explicit' && cache['mode'] !== 'automatic') {
@@ -126,7 +137,8 @@ export function validateProfile(raw: unknown): Profile {
 export function parseProfile(json: string): Profile {
   let raw: unknown;
   try {
-    raw = JSON.parse(json);
+    // A leading byte order mark is not JSON; hand-edited files sometimes carry one.
+    raw = JSON.parse(json.charCodeAt(0) === 0xfeff ? json.slice(1) : json);
   } catch (err) {
     throw new ProfileError(`profile is not valid JSON: ${(err as Error).message}`);
   }

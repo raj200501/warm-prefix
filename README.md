@@ -1,45 +1,606 @@
 # warm-prefix
 
-Cache-exact cost accounting for model routing in long agent sessions: prices every switch
-against the prompt cache it invalidates, with a hindsight-optimal baseline.
+Cache-exact cost accounting for model routing in long agent sessions. It replays a recorded
+session against a provider's prompt-cache rules, prices any other assignment of models to
+turns under the same rules, and computes the cheapest assignment in hindsight so that routing
+policies can be measured against it.
 
-Status: the library and the CLI are in place (replay, reconcile, hindsight optimum, online
-policies and their regret, break-even and keep-alive analysis, a seeded synthetic generator,
-an HTML report and the experiments). Usage-log adapters, more hardening tests and the full
-README with the experiment tables are being added next.
+TypeScript, ESM, Node 20 or later, no runtime dependencies. Everything runs offline; no API
+key is needed and no request is ever sent to a provider.
 
-## Try it
+## The problem
+
+Prompt caches are per model: a prefix cached on one model is not cached on any other. A long
+agent session resends its whole prompt on every turn and pays the cached-read price for it
+only while it stays on the model that cached it; the first request on another model writes the
+whole prompt again, and so does the first request back once the original entry has expired. A
+router that compares list prices per token and ignores this can raise the bill it was meant to
+lower.
+
+One decision, priced under the synthetic `generic-explicit` profile (large model: $5.00 input,
+$6.25 cache write, $0.50 cached read, $25.00 output per million tokens; the medium model costs
+one fifth of each). The session has a 100,000-token prompt, 98,000 tokens of it cached on the
+large model, and the next turn adds 2,000 tokens and produces 500:
+
+| next turn on              | billed                                | cost    |
+| ------------------------- | ------------------------------------- | ------- |
+| the large model (stay)    | 98,000 read + 2,000 written + 500 out | $0.0740 |
+| the medium model (switch) | 100,000 written + 500 out             | $0.1275 |
+
+The model that is five times cheaper per token costs 1.72 times as much for this turn. The
+switch pays for itself only if the session then stays on the medium model: two turns cost
+$0.1425 there against $0.1490 on the large model. If the session returns to the large model
+after its 5-minute cache lifetime has run out, it pays a further $0.5750, the difference
+between writing and reading 100,000 tokens.
 
 ```bash
+npx warm-prefix breakeven switch --from syn-large --to syn-medium --prompt 100000 --growth 2000 --output 500
+```
+
+```bash
+npx warm-prefix keepalive --model syn-large --warm 100000
+```
+
+Two posts describe the same effect from the harness side:
+[Why model routing must be in the harness](https://factory.com/news/model-routing-belongs-in-the-harness)
+(Factory, August 2026) and [Devin Fusion](https://cognition.com/blog/devin-fusion) (Cognition,
+June 2026). This repository does not restate their numbers; it provides the accounting to
+compute such numbers for a given session and price sheet.
+
+## How it works
+
+```text
+trace (JSONL)          provider profile (JSON)
+  one line per           prices per model, cache mode,
+  request: time,         lifetimes, minimum cacheable size,
+  model, prompt          breakpoints, lookback
+  as segments
+        \                    /
+         v                  v
+   prefix tree  --->  cache state machine  --->  ledger: per turn, tokens read /
+   (every prompt        (one entry list           written / uncached, cost in
+    is a path)           per model)               integer picodollars
+                               |
+        +----------------------+-----------------------+
+        v                      v                       v
+   reprice: any other     optimalSchedule:        policies: decide turn by
+   model per turn,        exact search over       turn with no knowledge of
+   same rules             all assignments         the future; regret = cost
+                                                  minus the optimum
+```
+
+The cache state machine, for one model and one prompt prefix:
+
+```text
+                 request on this model whose prompt starts with the prefix
+                 billed: cache-write price for the prefix
+   +--------+ -----------------------------------------------> +---------------------+
+   |  COLD  |                                                   |  WARM               |
+   |        | <----------------------------------------------- |  expires at t + ttl |
+   +--------+   ttl passes with no request that reads it        +---------------------+
+     ^    |     (session idle, or busy on another model)            |            ^
+     |    |                                                         |            |
+     +----+                                                         +------------+
+   request on another model:                        request on this model before expiry:
+   this entry is untouched; the other               billed the cached-read price for the
+   model's own entry for the same                   prefix; the lifetime starts again; only
+   prefix starts COLD                               what follows the prefix is written
+```
+
+A prompt is a sequence of segments, so a session is a set of paths in a prefix tree and a
+cache entry is a node with an expiry time. One request on model `m` at time `t`:
+
+1. finds the deepest live entry of `m` that is a prefix of the prompt; those tokens are billed
+   at the cached-read price;
+2. bills the rest at the cache-write price of the chosen lifetime class (explicit breakpoints)
+   or at the input price (automatic caching), and at the plain input price when the prompt is
+   below the model's minimum cacheable size;
+3. restarts the lifetime of every entry inside the prefix it read and leaves new entries at
+   its breakpoints (explicit) or at the end of the prompt (automatic);
+4. leaves the entries of every other model alone. They keep ageing.
+
+A rewrite of the prompt (compaction, a rewind) keeps the entries on the shared prefix and
+strands the rest. The rules are stated exactly, as R1 to R8, in
+[docs/DESIGN.md](docs/DESIGN.md); a second, independent implementation in the tests replays
+random sessions through both and requires identical tokens and costs on every turn.
+
+On top of the ledger:
+
+- `reprice` prices any other assignment of models to turns under stated assumptions.
+- `optimalSchedule` finds the cheapest assignment in hindsight with an exact dynamic program
+  whose state is the cache contents of every model. A property test checks it against brute
+  force.
+- Online policies (`always-frontier`, `cache-blind`, `compaction-only`, `break-even`,
+  `break-even-survival`) decide one turn at a time behind one interface; `regret` is their
+  cost minus the optimum.
+- `shouldSwitch` and `breakEven` answer one decision in closed form (switch, compaction, fork
+  versus spec for a subagent), with a numeric fallback; each form is unit-tested against the
+  simulator.
+- `keepAlivePlan` decides whether to keep a cache entry alive across an idle gap: the offline
+  optimum for a known gap, rent-or-buy with a worst-case bound for an unknown one, a randomized
+  variant, the Bayes-optimal limit for a gap distribution, and the choice of lifetime class at
+  write time. Derivations are in [docs/THEORY.md](docs/THEORY.md).
+
+## Quickstart
+
+```bash
+git clone https://github.com/raj200501/warm-prefix.git
+cd warm-prefix
 npm install
-npm run demo
+npx warm-prefix replay examples/traces/detour.jsonl
 ```
 
-The demo prices one synthetic session offline under the synthetic `generic-explicit` profile:
-as recorded, under the hindsight-optimal schedule and under five online routing policies. It
-needs no network and no API key. Prices come from a profile with an as-of date; none is a live
-price.
+`npm install` also builds `dist/`. The replay prints:
+
+```text
+session detour: 8 turns, 3 model switches
+profile generic-explicit (as of 2026-12-30)
+total $0.132887  =  input $0.0000 + cache write $0.1023 + cache read $0.0059 + output $0.0247
+
+turn  model         prompt  fresh  write   read  out       cost  cumulative  ttl left
+----  ------------  ------  -----  -----  -----  ---  ---------  ----------  --------
+   0  syn-large      3,400      0  3,400      0  250  $0.027500     $0.0275  5.0m
+   1  syn-large      4,550      0  1,150  3,400  300  $0.016388     $0.0439  5.0m
+   2  syn-medium *   5,450      0  5,450      0  200  $0.007813     $0.0517  5.0m
+   3  syn-large *    6,150      0  1,600  4,550  150  $0.016025     $0.0677  5.0m
+   4  syn-large      7,300      0  7,300      0  100  $0.048125     $0.1159  5.0m
+   5  syn-large      3,800      0    800  3,000  120  $0.009500     $0.1254  5.0m
+   6  syn-medium *   4,620      0  4,620      0   80  $0.006175     $0.1315  5.0m
+   7  syn-medium     5,100      0    480  4,620   60  $0.001362     $0.1329  5.0m
+
+(* marks a model switch; "ttl left" is the remaining lifetime of the warm prefix after the turn)
+assumptions:
+  - Prices and cache rules are those of profile "generic-explicit" as of 2026-12-30 (synthetic profile).
+  - Prompt and output token counts are held at their recorded values; a different model is assumed to produce the same transcript.
+  - A turn can only run on a model at or above its minimum tier.
+  - Breakpoints: stable system/tools boundary, prompt tail, and the deepest live entry (so a warm prefix is always found).
+```
+
+Turn 2 is a detour to the medium model: it finds nothing cached there and writes all 5,450
+tokens. Turn 3 is back on the large model inside the lifetime and reads 4,550. Turn 4 comes
+after a long pause: the large model's entry has expired and all 7,300 tokens are written
+again. Turn 5 follows a compaction and keeps only the 3,000-token stable prefix.
+
+The break-even behind the worked example above:
 
 ```bash
-node dist/cli.js --help
-node dist/cli.js replay examples/traces/detour.jsonl
-node dist/cli.js optimal examples/traces/detour.jsonl
-node dist/cli.js keepalive --model syn-large --warm 100000 --gap 20m
+npx warm-prefix breakeven switch --from syn-large --to syn-medium --prompt 100000 --growth 2000 --output 500
 ```
+
+```text
+profile generic-explicit (as of 2026-12-30); costs are for the turns after the decision
+switching syn-large -> syn-medium with a 100000-token prompt (98000 warm on syn-large, 0 on syn-medium): cheaper from turn 2 (closed-form)
+
+turns  stay on syn-large  move to syn-medium  cheaper
+-----  -----------------  ------------------  ----------
+    1          $0.074000           $0.127500  syn-large
+    2          $0.149000           $0.142500  syn-medium
+    5          $0.380000           $0.188700  syn-medium
+   10          $0.785000           $0.269700  syn-medium
+   20          $1.670000           $0.446700  syn-medium
+   50          $4.925000           $1.097700  syn-medium
+```
+
+A generated session, the hindsight optimum and the online policies:
+
+```bash
+npx warm-prefix synth --scenario implementation --seed 7 --out session.jsonl
+```
+
+```bash
+npx warm-prefix regret session.jsonl
+```
+
+```text
+session implementation-7-0: 258 turns, profile generic-explicit (as of 2026-12-30)
+hindsight optimum $6.402253
+
+policy                     cost  cost / optimum      regret  switches
+-------------------  ----------  --------------  ----------  --------
+always-frontier      $25.984621           4.059  $19.582368         0
+cache-blind           $6.642997           1.038   $0.240744        42
+compaction-only      $16.132887           2.520   $9.730634        15
+break-even            $7.908568           1.235   $1.506315        30
+break-even-survival   $6.868932           1.073   $0.466679        31
+
+break-even: horizon 8 turns, hysteresis 0.25. break-even-survival: run lengths fitted on 1 session(s) of this file (in-sample; pass --corpus for a held-out fit).
+```
+
+`npm run demo` walks through the same session with the library API in under a second and
+writes an HTML report.
+
+## Commands
+
+| command                                        | what it does                                                                                                    |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `replay <trace>`                               | price a recorded session turn by turn                                                                           |
+| `reconcile <trace>`                            | compare predicted token usage with the usage the provider reported, turn by turn; exit status 1 on a difference |
+| `optimal <trace>`                              | cheapest model per turn in hindsight                                                                            |
+| `regret <trace>`                               | cost of each online policy relative to the optimum                                                              |
+| `breakeven <switch\|compaction\|fork-spec>`    | turns until a switch, a compaction or a spec worker pays for itself                                             |
+| `keepalive --model <m> --warm <tokens>`        | whether and how long to ping across an idle gap, and which lifetime class to write                              |
+| `synth`                                        | generate synthetic sessions from a seed                                                                         |
+| `import <log> --format <messages\|chat\|otel>` | convert a provider usage log to a trace                                                                         |
+| `report <trace>`                               | self-contained HTML page: cost per turn and cache-state timeline                                                |
+| `bench`                                        | regenerate the experiments below into `bench/results/`                                                          |
+| `profiles`                                     | list the shipped provider profiles                                                                              |
+
+Every command takes `--help`; the ones that read a trace take `--profile <id or path>`,
+`--json` and `--alias from=to` (to map the model names in a trace onto a profile). Usage
+errors exit with status 2, bad input with status 1 and a one-line message.
+
+### From a provider log
+
+A harness that only logs the usage object of each response can still be checked:
+
+```bash
+npx warm-prefix import test/fixtures/usage-messages.jsonl --format messages --out trace.jsonl
+```
+
+```bash
+npx warm-prefix reconcile trace.jsonl
+```
+
+```text
+wrote trace.jsonl: 8 request(s) in 1 session(s); 3 entries without usage skipped, 1 repeated or aggregate entries merged, 1 prompt rewrite(s) inferred
+session fx-explicit against profile generic-explicit (as of 2026-12-30): 8 of 8 turns with reported usage match
+```
+
+Three formats are read: messages-style usage (separate cache write and read counts),
+chat-completions-style usage (cached prompt tokens) and OpenTelemetry GenAI spans. A usage log
+carries sizes, not content, so the prompt structure is reconstructed under four rules listed
+in [docs/TRACE.md](docs/TRACE.md#importing-usage-logs). A trace written by the harness itself
+is always better.
+
+## Library
+
+Pure functions over plain data. The package is not on the npm registry; to use it from another
+project, run `npm pack` in a clone and install the resulting `warm-prefix-0.1.0.tgz` there.
+
+```js
+import { readFileSync } from 'node:fs';
+import {
+  breakEven,
+  formatUsd,
+  keepAlivePlan,
+  loadProfile,
+  optimalSchedule,
+  parseTrace,
+  ratesOf,
+  regret,
+  replay,
+  reprice,
+  shouldSwitch,
+} from 'warm-prefix';
+
+const profile = loadProfile('generic-explicit');
+const [session] = parseTrace(readFileSync('examples/traces/detour.jsonl', 'utf8'));
+
+// What the session cost as recorded, and under two other assignments of models to turns.
+const recorded = replay(session, profile);
+const allSmall = reprice(
+  session,
+  session.turns.map(() => 'syn-small'),
+  profile,
+);
+const best = optimalSchedule(session, profile);
+console.log(
+  formatUsd(recorded.totals.total),
+  formatUsd(allSmall.totals.total),
+  formatUsd(best.total),
+);
+// $0.132887 $0.005644 $0.005644
+
+// An online policy against the hindsight optimum.
+console.log(regret(session, { kind: 'cache-blind' }, profile).ratio); // 1
+
+// One routing decision, as a harness would ask it before sending a request.
+const [large, medium] = profile.models.map((m) => ratesOf(m, profile.cache));
+const state = {
+  promptTokens: 100_000,
+  growthPerTurn: 2_000,
+  outputPerTurn: 500,
+  current: { rates: large, warmTokens: 98_000 },
+};
+const candidate = { rates: medium, warmTokens: 0 };
+console.log(shouldSwitch(state, candidate, { remainingTurns: 1 }).switch); // false
+console.log(shouldSwitch(state, candidate, { remainingTurns: 5 }).switch); // true
+console.log(breakEven({ kind: 'switch', state, candidate }).turns); // 2
+
+// The user stepped away: keep the large model's 100,000 cached tokens alive?
+const plan = keepAlivePlan(
+  { rates: large, warmTokens: 100_000, ttlMs: 300_000 },
+  { kind: 'unknown' },
+);
+console.log(plan.rule, plan.pings, plan.competitiveRatio); // rent-or-buy 10 1.954...
+```
+
+Costs are integers in picodollars (1e-12 USD); `formatUsd` prints them. `replay`, `reprice`,
+`optimalSchedule`, `regret`, `shouldSwitch`, `keepAlivePlan` and `breakEven` take plain
+objects and return plain objects; nothing reads the clock, the network or the environment.
 
 ## Experiments
 
-`bench/results/` holds the output of `node dist/cli.js bench`: six experiments on synthetic
-sessions, each with its setup, the command that regenerates it, and the date and machine it
-ran on. They are simulations under stated assumptions, not measurements against a provider.
+All six experiments are simulations on synthetic sessions under the stated profiles and
+assumptions. Nothing below was measured against a provider, and no number is a statement about
+any real model. `bench/results/` holds the full tables with the setup of each experiment.
+
+Generated on 2026-12-30 with Node v22.24.0 on linux x64, 4 x Intel(R) Xeon(R) Processor @
+2.10GHz, 16 GB RAM; seed 1. Regenerate everything with `npx warm-prefix bench` (about three
+minutes on that machine, most of it E6), or one experiment with
+`npx warm-prefix bench --only E1`. E1 to E5 are deterministic: the same seed gives the same
+tables. The timings in E6 depend on the machine.
+
+### E1. When cache-blind routing costs more than not routing
+
+`npx warm-prefix bench --only E1`. 30 synthetic implementation sessions of 200 turns, two
+models, explicit breakpoints, 5-minute lifetime, writes at 1.25 x input. Values are total cost
+divided by the cost of running every turn on the frontier model; above 1.0 means routing cost
+more than not routing.
+
+| price gap | read / input | cache-blind | break-even-survival | hindsight optimum |
+| --------- | ------------ | ----------- | ------------------- | ----------------- |
+| 1.5x      | 1.00         | 0.849       | 0.849               | 0.849             |
+| 1.5x      | 0.25         | 0.981       | 0.979               | 0.941             |
+| 1.5x      | 0.10         | 1.098       | 1.000               | 0.972             |
+| 1.5x      | 0.05         | 1.174       | 1.000               | 0.973             |
+| 2x        | 1.00         | 0.766       | 0.766               | 0.766             |
+| 2x        | 0.25         | 0.889       | 0.892               | 0.865             |
+| 2x        | 0.10         | 0.999       | 0.978               | 0.927             |
+| 2x        | 0.05         | 1.070       | 1.000               | 0.948             |
+| 3x        | 0.10         | 0.900       | 0.910               | 0.851             |
+| 3x        | 0.05         | 0.966       | 0.937               | 0.889             |
+| 5x        | 0.10         | 0.820       | 0.833               | 0.780             |
+| 5x        | 0.05         | 0.882       | 0.890               | 0.822             |
+
+Cache-blind routing crosses 1.0 at a cached-read price of 0.215 x input for a 1.5x price gap,
+0.099 x for 2x and 0.031 x for 3x; at a 5x gap it stays below 1.0 at every read price tried.
+At a read price of 0.10 x input and a 1.5x gap its cumulative cost is above all-frontier from
+turn 30 on (1.025 there, 1.094 at turn 200). The cache-aware policy does not beat cache-blind
+everywhere: at 3x and 5x with a read price of 0.10 x it is about one point worse (0.910
+against 0.900, 0.833 against 0.820).
+
+### E2. Regret of online policies
+
+`npx warm-prefix bench --only E2`. Three scenario packs (60 interactive sessions with 1,149
+turns, 20 implementation sessions with 3,985 turns, 6 missions with 68 worker sessions and
+4,273 turns) under the three synthetic profiles. Values are total policy cost over total
+hindsight-optimal cost.
+
+| profile                     | scenario       | always-frontier | cache-blind | compaction-only | break-even | break-even-survival |
+| --------------------------- | -------------- | --------------- | ----------- | --------------- | ---------- | ------------------- |
+| generic-explicit (5x steps) | interactive    | 1.676           | 1.070       | 1.537           | 1.112      | 1.115               |
+| generic-explicit            | implementation | 2.694           | 1.045       | 1.879           | 1.216      | 1.058               |
+| generic-explicit            | mission        | 3.702           | 1.036       | 1.730           | 1.137      | 1.060               |
+| generic-narrow (2x steps)   | interactive    | 1.224           | 1.139       | 1.190           | 1.117      | 1.139               |
+| generic-narrow              | implementation | 1.584           | 1.090       | 1.308           | 1.215      | 1.080               |
+| generic-narrow              | mission        | 1.884           | 1.074       | 1.250           | 1.161      | 1.106               |
+| generic-automatic           | interactive    | 2.086           | 1.009       | 1.903           | 1.009      | 1.022               |
+| generic-automatic           | implementation | 3.274           | 1.008       | 2.248           | 1.008      | 1.018               |
+| generic-automatic           | mission        | 4.529           | 1.005       | 1.951           | 1.005      | 1.016               |
+
+This is not the result the project set out to show. With a 5x price step between tiers,
+cache-blind routing has the lowest regret of the online policies in every scenario, and the
+two break-even policies are worse than it by 1 to 17 points. A likely reading: the cheaper
+model wins so soon after a cold start that waiting for a break-even costs more than the cache
+it protects. With 2x steps a break-even policy has the lowest regret in two of three
+scenarios, by 1 to 2 points. Without a write premium (`generic-automatic`) cache-blind and
+both break-even policies are within 2.2% of the optimum. Single sessions are far from the
+totals: the worst one is at 1.468 for cache-blind and 1.565 for break-even-survival on
+`generic-explicit` interactive.
+
+### E3. Keep-alive across idle gaps
+
+`npx warm-prefix bench --only E3`. A 100,000-token prefix on `syn-large` with the 5-minute
+lifetime: one ping costs $0.0500, one miss $0.5750. 50,000 gaps per distribution. Values are
+mean cost per gap and, in parentheses, the saving against never pinging.
+
+| gap distribution                | never ping | always ping      | rent-or-buy     | randomized      | Bayes           | hindsight |
+| ------------------------------- | ---------- | ---------------- | --------------- | --------------- | --------------- | --------- |
+| exponential, mean 2 min         | $0.0469    | $0.0047 (90.1%)  | $0.0047 (90.1%) | $0.0071 (84.9%) | $0.0047 (90.1%) | $0.0044   |
+| exponential, mean 10 min        | $0.3478    | $0.0785 (77.4%)  | $0.0804 (76.9%) | $0.1202 (65.4%) | $0.0785 (77.4%) | $0.0776   |
+| exponential, mean 60 min        | $0.5289    | $0.5841 (-10.4%) | $0.5610 (-6.1%) | $0.5504 (-4.1%) | $0.5289 (0.0%)  | $0.3567   |
+| log-normal, median 4 min        | $0.2450    | $0.0611 (75.1%)  | $0.0633 (74.2%) | $0.0861 (64.9%) | $0.0606 (75.3%) | $0.0555   |
+| Pareto, min 30 s, alpha 1.1     | $0.0455    | $0.0245 (46.2%)  | $0.0139 (69.5%) | $0.0170 (62.7%) | $0.0138 (69.7%) | $0.0109   |
+| bimodal, 80% ~45 s, 20% ~40 min | $0.1166    | $0.0876 (24.9%)  | $0.1049 (10.1%) | $0.1196 (-2.5%) | $0.0876 (24.9%) | $0.0775   |
+
+Rent-or-buy pings at most 10 times and is guaranteed to cost at most 1.954 x the hindsight
+optimum for any gap; the randomized rule draws its limit from 0 to 11 and guarantees 1.542 x in
+expectation. The worst sampled gaps reach exactly 1.954 and 1.542 and none exceeds them. The
+guarantees are not free: when gaps are long (mean 60 minutes), every rule that pings loses to
+never pinging, and the randomized rule is worse on average than rent-or-buy in five of the six
+distributions even though its worst case is better. The Bayes rule is given the distribution.
+
+### E4. Lifetime class at write time
+
+`npx warm-prefix bench --only E4`. Same prefix; the request writes 2,000, 20,000 or 100,000
+tokens at $6.25 per MTok (5-minute class) or $10.00 (1-hour class). Expected total = write now
+plus the expected cost of the following gap under the best ping limit for that class.
+
+| tokens written | gap distribution         | 5m class | 1h class | chosen | saving |
+| -------------- | ------------------------ | -------- | -------- | ------ | ------ |
+| 2,000          | exponential, mean 2 min  | $0.0172  | $0.0200  | 5m     | 14.1%  |
+| 2,000          | exponential, mean 10 min | $0.0913  | $0.0201  | 1h     | 78.0%  |
+| 2,000          | exponential, mean 60 min | $0.5415  | $0.0492  | 1h     | 90.9%  |
+| 20,000         | exponential, mean 10 min | $0.2038  | $0.2001  | 1h     | 1.8%   |
+| 20,000         | log-normal, median 4 min | $0.1862  | $0.2008  | 5m     | 7.3%   |
+| 100,000        | exponential, mean 10 min | $0.7038  | $1.0001  | 5m     | 29.6%  |
+| 100,000        | exponential, mean 60 min | $1.1540  | $1.0292  | 1h     | 10.8%  |
+
+With 2,000 tokens written, the 1-hour class is cheaper for every distribution except the
+shortest gaps (exponential, mean 2 minutes). With 100,000 written, the 5-minute class is
+cheaper for every distribution except the longest (mean 60 minutes).
+
+### E5. Sensitivity
+
+`npx warm-prefix bench --only E5`. 12 implementation sessions, three models; one knob varies
+at a time. Values are cost relative to all-frontier under the same knob values.
+
+| price step | knob              | range                | cache-blind    | break-even-survival | hindsight optimum |
+| ---------- | ----------------- | -------------------- | -------------- | ------------------- | ----------------- |
+| 5x         | write premium     | 1.00 to 2.00 x input | 0.359 to 0.424 | 0.364 to 0.427      | 0.347 to 0.397    |
+| 5x         | read price        | 1.00 to 0.05 x input | 0.248 to 0.419 | 0.251 to 0.422      | 0.248 to 0.394    |
+| 5x         | output multiplier | 1.00 to 3.00 x       | 0.380 to 0.422 | 0.384 to 0.428      | 0.363 to 0.405    |
+| 2x         | write premium     | 1.00 to 2.00 x input | 0.648 to 0.754 | 0.643 to 0.758      | 0.604 to 0.655    |
+| 2x         | read price        | 1.00 to 0.05 x input | 0.464 to 0.747 | 0.468 to 0.749      | 0.464 to 0.652    |
+| 2x         | output multiplier | 1.00 to 3.00 x       | 0.681 to 0.815 | 0.675 to 0.810      | 0.623 to 0.740    |
+
+The cheaper cached reads are, the less routing saves: with a 2x price step the best possible
+schedule saves 54% at a read price equal to input and 35% at 0.05 x input. If the cheaper
+models need three times the output tokens for the same turn, the optimum on the 2x ladder
+still saves 26%.
+
+### E6. Scheduler cost
+
+`npx warm-prefix bench --only E6`. One synthetic mission session per length, compacted at
+160,000 tokens, ladders of 2 to 5 models. Single runs on the machine above.
+
+| turns  | models | search    | replay ms | optimum ms | peak states |
+| ------ | ------ | --------- | --------- | ---------- | ----------- |
+| 1,023  | 2      | exact     | 7.6       | 19         | 13          |
+| 1,023  | 3      | exact     | 2.1       | 120        | 157         |
+| 1,023  | 4      | exact     | 3.4       | 3,850      | 5,115       |
+| 1,023  | 5      | exact     | 2.0       | 75,965     | 62,624      |
+| 1,023  | 5      | width 256 | 2.8       | 1,769      | 253         |
+| 10,242 | 2      | exact     | 26.7      | 235        | 14          |
+| 10,242 | 3      | exact     | 34.4      | 1,737      | 198         |
+| 10,242 | 5      | width 256 | 28.3      | 19,507     | 256         |
+
+Replaying 10,242 turns takes 27 to 34 ms. The exact search is linear in the session length and
+grows steeply with the number of models whose caches can be warm at once: five models take 76
+seconds for 1,023 turns. `optimalSchedule` with `maxStates` keeps the cheapest states per turn
+instead; at width 256 it returned the exact optimum on every length where both ran, which is
+an observation on these sessions, not a guarantee.
+
+## Assumptions behind counterfactual pricing
+
+`replay` prices what happened. Every other number (`reprice`, `optimal`, `regret`) prices
+something that did not happen, under assumptions that are printed with each result:
+
+- The transcript is held fixed. Another model is assumed to receive the same prompt segments
+  and to produce the same number of output tokens on every turn. `tokenizerRatio` and
+  `outputMultiplier` per model relax this by a constant factor; nothing models a different
+  number of turns.
+- Timing is held fixed. Requests start when they did in the recording, so cache expiry is
+  evaluated against the recorded clock even though another model would answer faster or slower.
+- A turn may run on any model at or above its `minTier`. The trace carries that tier; the tool
+  does not judge it. With `tierPolicy: "penalty"` a lower tier is allowed at an expected retry
+  surcharge instead.
+- Breakpoints are placed at the stable system/tools boundary, at the end of the prompt and at
+  the deepest live entry, so a warm prefix is always found (`placement: "anchored"`).
+  `placement: "tail"` models a harness that only marks the end of the prompt.
+- Prices and cache rules are those of the profile on its as-of date. Batch discounts, priority
+  tiers, regional multipliers and rate limits are not modelled.
+- The hindsight optimum knows the whole session in advance. It is a lower bound for the given
+  transcript, not a policy.
+
+## Design decisions and trade-offs
+
+The full list, D1 to D24, is in [docs/DESIGN.md](docs/DESIGN.md). The ones that shape the
+results:
+
+- Money is an integer number of picodollars in a `number`, checked against the exact range on
+  every addition (about $9,007 per total). Nothing is rounded before printing. `bigint` would
+  remove the ceiling at a large constant cost in the scheduler.
+- One function prices a turn. Replay, the scheduler, the policies and the keep-alive simulator
+  all call it, so they cannot disagree about a rule.
+- A read restarts the lifetime of every entry inside the prefix read, not only of the entry
+  that matched. This makes "a warmer cache never costs more" true, which the scheduler's
+  pruning needs; it can overstate the life of a shallow entry the request did not mark.
+- Lifetimes count from the start of a request, and an entry is dead at its expiry, not after.
+  Both are the conservative reading.
+- The scheduler is exact and therefore exponential in the number of models (E6). It reports
+  when a width limit made the result a bound instead of the optimum.
+- Profiles are data. A price sheet is a JSON file with an as-of date; no code names a model.
+- Importing from usage logs never guesses a cache miss into a rewrite. What the log does not
+  show is left for `reconcile` to report.
+
+## Limitations
+
+- The corpus is synthetic. The scenario packs were written to look like ordinary
+  software-engineering agent sessions; they were not fitted to recorded sessions, and the
+  experiment numbers describe them, not production traffic. The only provider-shaped data are
+  small fixtures whose usage was derived by hand from the rules.
+- Token counts are held fixed across models. Real models tokenize differently and write
+  different amounts; the two scaling knobs are a crude stand-in.
+- Provider cache rules drift. The profiles are dated snapshots; minimum cacheable sizes,
+  lookback windows and lifetimes have changed before and will change again. `reconcile`
+  against real usage is the check that a profile still matches.
+- Answer quality is out of scope. `minTier` says which models may run a turn; whether a cheaper
+  model would have needed more turns, or failed, is not modelled.
+- Automatic caching is modelled without a write premium, and prices that depend on prompt
+  length are not modelled. The recorded profile therefore leaves out one current model.
+- Sessions are priced independently and requests of one session are applied in order of start
+  time. A forked subagent reading its parent's cache and requests that overlap in time are
+  covered only by the fork-versus-spec break-even.
+- Replaying a session that never rewrites its prompt takes time quadratic in its length,
+  because every earlier entry stays alive. The test suite replays 10,000 such turns in a few
+  seconds, where a generated session of the same length with compactions takes about 30 ms
+  (E6).
+- A trace imported from a usage log has no content hashes. Edits in the middle of a prompt that
+  leave it longer are indistinguishable from appends.
+
+## Adding a provider profile
+
+A profile is one JSON file. Copy `profiles/generic-explicit.json` and change:
+
+| field                                                             | meaning                                                                                                                                                             |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `description`                                               | the id is also the file name; a recorded sheet ends its id with its date                                                                                            |
+| `asOf`                                                            | the date the prices and rules were read, `YYYY-MM-DD`; printed with every result                                                                                    |
+| `synthetic`                                                       | `false` for a recorded sheet, which must then list `sources` (URLs)                                                                                                 |
+| `cache.mode`                                                      | `explicit` (breakpoints, priced writes) or `automatic` (longest common prefix, no write premium)                                                                    |
+| `cache.lifetimes`, `defaultLifetime`                              | lifetime classes with their length in milliseconds                                                                                                                  |
+| `cache.refreshOnRead`, `ttlAnchor`                                | whether a read restarts the lifetime, and whether it counts from the `start` or the `end` of a request                                                              |
+| `cache.minCacheableTokens`                                        | smallest cacheable prompt; a model may override it                                                                                                                  |
+| `cache.maxBreakpoints`, `lookbackBlocks`, `readGranularityTokens` | explicit-mode breakpoint limits; automatic-mode read step                                                                                                           |
+| `models[]`                                                        | `id`, `tier` (higher runs harder turns), and `input`, `cacheRead`, `cacheWrite` per lifetime class, `output` in micro-dollars per million tokens ($5.00 is 5000000) |
+
+A profile is named by its id when it is in `profiles/`, or by a path to the file. The shipped
+recorded sheet, with the model names of the example trace mapped onto it:
+
+```bash
+npx warm-prefix profiles
+```
+
+```bash
+npx warm-prefix replay examples/traces/detour.jsonl --profile claude-api-2026-12-30 --alias syn-large=claude-opus-5-6 --alias syn-medium=claude-sonnet-5-6
+```
+
+The loader rejects a sheet whose cached-read price is above its input price or above a write
+price, since the scheduler relies on a warmer cache never costing more. A profile is only as
+good as its agreement with billed usage: record a short session with the usage objects the
+provider returned and run `warm-prefix reconcile` on it with the new profile before trusting
+any counterfactual. To ship the profile with the package, put it in `profiles/`;
+`test/profiles.test.ts` then checks it with the others.
+
+`profiles/claude-api-2026-12-30.json` is a recorded sheet: list prices and caching rules as
+published on that date, with the two pages they were read from. It is a dated snapshot and is
+never presented as current.
+
+## Roadmap
+
+Not done yet:
+
+- Prices that depend on prompt length (long-context rates), and with them the model the
+  recorded profile leaves out.
+- Automatic caching with priced writes, and a second recorded profile that needs it.
+- Entry pruning in replay, so that sessions which only ever append stay linear.
+- Pricing a forked subagent against its parent's cache across sessions.
+- More usage-log formats.
+- An experiment that isolates the effect of the remaining-turns estimate on regret.
+- Publishing the package to the npm registry.
 
 ## Documentation
 
-- [docs/TRACE.md](docs/TRACE.md): the trace format.
-- [docs/DESIGN.md](docs/DESIGN.md): the cache rules, stated exactly, the scheduler and the
-  design decisions.
-- [docs/THEORY.md](docs/THEORY.md): derivations of the break-even forms and keep-alive bounds.
+- [docs/TRACE.md](docs/TRACE.md): the trace format and the usage-log import rules.
+- [docs/DESIGN.md](docs/DESIGN.md): the cache rules stated exactly, the scheduler's state
+  abstraction, dominance and complexity, and the design decisions.
+- [docs/THEORY.md](docs/THEORY.md): derivations of the break-even forms and the keep-alive
+  bounds.
+- [bench/results/](bench/results/): the full experiment tables.
+- [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).

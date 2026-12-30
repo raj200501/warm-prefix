@@ -1,0 +1,58 @@
+# Contributing
+
+Bug reports, profiles and patches are welcome. The project is small and tries to stay exact, so
+a few rules apply.
+
+## Setup
+
+```bash
+git clone https://github.com/raj200501/warm-prefix.git
+cd warm-prefix
+npm install
+```
+
+Node 20 or later. `npm install` builds `dist/`.
+
+## Before sending a change
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run bench:smoke
+```
+
+All four run in CI on Node 20 and 22. `npm test` rebuilds `dist/` for the end-to-end tests.
+
+## Rules of the house
+
+- No runtime dependencies. Development dependencies need a reason.
+- Money is an integer number of picodollars. Fractions apply to token counts, never to money.
+- A cache rule lives in one place (`src/cache.ts`, priced in `quoteTurn` in `src/ledger.ts`).
+  A change to a rule comes with the matching change in `test/reference.ts`, the second
+  implementation the property tests compare against, and with a line in `docs/DESIGN.md`.
+- A bug fix starts with a test that fails without it.
+- Closed forms are tested against the simulator; the scheduler is tested against brute force.
+- No number goes into the README unless a command in this repository prints it. State the
+  command, and for experiments the date and the machine. Results that are weak or unexpected
+  are reported as they are.
+- Synthetic data is labelled synthetic wherever it appears.
+- Fixtures and examples are ordinary software-engineering agent sessions. The subject of this
+  project is pricing, caching and scheduling.
+
+## Profiles
+
+A new provider profile is a JSON file in `profiles/` (see "Adding a provider profile" in the
+README). A recorded price sheet needs an `asOf` date, `"synthetic": false` and the URLs it was
+read from in `sources`, and its id ends with the date. Please include the output of
+`warm-prefix reconcile` on a short recorded session if you have one; that is the evidence that
+the cache rules in the profile match what the provider bills.
+
+If `reconcile` reports differences under a shipped profile, open an issue with its output and
+the date. Provider rules change, and a dated profile that no longer matches should be replaced
+by a new dated profile, not edited.
+
+## Experiments
+
+`npx warm-prefix bench` regenerates `bench/results/`. Commit regenerated results together with
+the change that caused them to move, and update the tables in the README from them.

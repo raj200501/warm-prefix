@@ -1,0 +1,78 @@
+{
+  "schema": "warm-prefix.profile/1",
+  "id": "claude-api-2026-12-30",
+  "description": "Claude API list prices and prompt-caching rules as published on 2026-12-30: standard speed, global routing, no batch discount. A dated snapshot, not a live price; check the sources before relying on it. Claude Haiku 5.5 is left out because its price depends on prompt length, which this profile format does not express. Tier numbers order the models by list price and say nothing about quality.",
+  "asOf": "2026-12-30",
+  "synthetic": false,
+  "sources": [
+    "https://platform.claude.com/docs/en/about-claude/pricing",
+    "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+  ],
+  "cache": {
+    "mode": "explicit",
+    "lifetimes": [
+      {
+        "id": "5m",
+        "ttlMs": 300000
+      },
+      {
+        "id": "1h",
+        "ttlMs": 3600000
+      }
+    ],
+    "defaultLifetime": "5m",
+    "refreshOnRead": true,
+    "minCacheableTokens": 512,
+    "maxBreakpoints": 4,
+    "lookbackBlocks": 20,
+    "readGranularityTokens": 1,
+    "ttlAnchor": "start"
+  },
+  "models": [
+    {
+      "id": "claude-fable-5-2",
+      "tier": 4,
+      "input": 8000000,
+      "cacheRead": 200000,
+      "cacheWrite": {
+        "5m": 10000000,
+        "1h": 16000000
+      },
+      "output": 40000000
+    },
+    {
+      "id": "claude-opus-5-6",
+      "tier": 3,
+      "input": 4000000,
+      "cacheRead": 200000,
+      "cacheWrite": {
+        "5m": 5000000,
+        "1h": 8000000
+      },
+      "output": 20000000
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "tier": 2,
+      "input": 2000000,
+      "cacheRead": 100000,
+      "cacheWrite": {
+        "5m": 2500000,
+        "1h": 4000000
+      },
+      "output": 10000000
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "tier": 1,
+      "input": 1000000,
+      "cacheRead": 100000,
+      "cacheWrite": {
+        "5m": 1250000,
+        "1h": 2000000
+      },
+      "output": 5000000,
+      "minCacheableTokens": 4096
+    }
+  ]
+}

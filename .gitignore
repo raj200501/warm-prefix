@@ -6,3 +6,9 @@ bench/smoke-results/
 .env
 .env.*
 .DS_Store
+
+# files the README's example commands write into the working directory
+/session.jsonl
+/trace.jsonl
+/report.html
+*.tgz

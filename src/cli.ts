@@ -105,6 +105,14 @@ function isEntryPoint(): boolean {
 }
 
 if (isEntryPoint()) {
+  // `warm-prefix replay trace.jsonl | head` closes the pipe while lines are still being
+  // written. That is the reader's decision, not an error: stop without a stack trace.
+  for (const stream of [process.stdout, process.stderr]) {
+    stream.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code === 'EPIPE') process.exit(0);
+      throw err;
+    });
+  }
   process.exitCode = main(process.argv.slice(2), {
     out: (text) => process.stdout.write(text + '\n'),
     err: (text) => process.stderr.write(text + '\n'),

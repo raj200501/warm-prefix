@@ -1,8 +1,10 @@
 /**
- * CLI commands that produce files: synth (traces), report (HTML), bench (experiment results).
+ * CLI commands that produce files: synth and import (traces), report (HTML), bench
+ * (experiment results).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { IMPORT_FORMATS, importUsageLog, type ImportFormat } from './adapters.js';
 import { UsageError, type Args, type Io } from './args.js';
 import {
   environmentLine,
@@ -65,6 +67,35 @@ function synthCommand(args: Args, io: Io): number {
   io.out(
     `wrote ${String(sessions.length)} synthetic session(s), ${String(turns)} turns, to ${out} (scenario ${scenario}, seed ${String(seed)})`,
   );
+  return 0;
+}
+
+function importCommand(args: Args, io: Io): number {
+  checkFlags(args, ['format', 'session-id', 'input-excludes-cache', 'out', 'help']);
+  const path = args.positional[0];
+  if (path === undefined) throw new UsageError('missing log file');
+  const format = flag(args, 'format');
+  if (format === undefined || !(IMPORT_FORMATS as readonly string[]).includes(format)) {
+    throw new UsageError(`--format must be one of ${IMPORT_FORMATS.join(', ')}`);
+  }
+  const sessionId = flag(args, 'session-id');
+  const result = importUsageLog(readFileSync(path, 'utf8'), format as ImportFormat, {
+    ...(sessionId === undefined ? {} : { sessionId }),
+    inputIncludesCache: !args.flags.has('input-excludes-cache'),
+  });
+  const text = serializeTrace(result.sessions);
+  const summary =
+    `${String(result.records)} request(s) in ${String(result.sessions.length)} session(s); ` +
+    `${String(result.skipped)} entries without usage skipped, ${String(result.merged)} repeated or aggregate entries merged, ` +
+    `${String(result.rewrites)} prompt rewrite(s) inferred`;
+  const out = flag(args, 'out');
+  if (out === undefined) {
+    io.out(text.trimEnd());
+    io.err(summary);
+    return 0;
+  }
+  write(out, text);
+  io.out(`wrote ${out}: ${summary}`);
   return 0;
 }
 
@@ -204,6 +235,21 @@ export const toolCommands: Command[] = [
     ],
     booleans: [],
     run: synthCommand,
+  },
+  {
+    name: 'import',
+    usage: 'import <log> --format <messages|chat|otel> [--out trace.jsonl]',
+    summary: 'convert a provider usage log (JSON Lines or JSON) to a trace',
+    options: [
+      '--format <name>         messages: input_tokens, cache_creation_input_tokens, cache_read_input_tokens',
+      '                        chat: prompt_tokens with prompt_tokens_details.cached_tokens',
+      '                        otel: OpenTelemetry GenAI spans (OTLP/JSON export or one span per line)',
+      '--session-id <id>       session id for entries that carry none (default imported)',
+      '--input-excludes-cache  otel: gen_ai.usage.input_tokens does not include cached tokens',
+      '--out <file>            write the trace there instead of printing it',
+    ],
+    booleans: ['input-excludes-cache'],
+    run: importCommand,
   },
   {
     name: 'report',

@@ -121,6 +121,7 @@ export interface Profile {
   asOf: string;
   /** True when model names and prices are invented for illustration. */
   synthetic: boolean;
+  /** Where the prices and rules were read. Required when `synthetic` is false. */
   sources?: string[];
   cache: CacheSemantics;
   models: ModelPrices[];

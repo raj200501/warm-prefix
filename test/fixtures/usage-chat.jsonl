@@ -1,0 +1,5 @@
+{"id":"chatcmpl-00","object":"chat.completion","created":1793696400,"model":"syn-auto-large","latency_ms":8000,"usage":{"prompt_tokens":3400,"completion_tokens":250,"total_tokens":3650,"prompt_tokens_details":{"cached_tokens":0}}}
+{"id":"chatcmpl-01","object":"chat.completion","created":1793696430,"model":"syn-auto-large","latency_ms":6000,"usage":{"prompt_tokens":4550,"completion_tokens":300,"total_tokens":4850,"prompt_tokens_details":{"cached_tokens":3328}}}
+{"id":"chatcmpl-02","object":"chat.completion","created":1793697100,"model":"syn-auto-large","latency_ms":5000,"usage":{"prompt_tokens":5450,"completion_tokens":200,"total_tokens":5650,"prompt_tokens_details":{"cached_tokens":0}}}
+{"id":"chatcmpl-03","object":"chat.completion","created":1793697110,"model":"syn-auto-large","latency_ms":4000,"usage":{"prompt_tokens":3800,"completion_tokens":100,"total_tokens":3900,"prompt_tokens_details":{"cached_tokens":2944}}}
+{"id":"chatcmpl-04","object":"chat.completion","created":1793697120,"model":"syn-auto-large","latency_ms":3000,"usage":{"prompt_tokens":4400,"completion_tokens":90,"total_tokens":4490,"prompt_tokens_details":{"cached_tokens":3712}}}

@@ -305,3 +305,74 @@ were chosen to look like ordinary software-engineering agent sessions, not fitte
 E6 is deterministic. Each result file states its setup, the command that regenerates it, and
 the date and machine it was produced on. `--smoke` runs every experiment at a small size to
 check that it still runs; its numbers are not meant to be read.
+
+## 12. Usage-log adapters
+
+`src/adapters.ts` reads three log shapes (messages-style usage with separate cache write and
+read counts, chat-completions-style usage with cached prompt tokens, OpenTelemetry GenAI
+spans) into one record per request and builds a trace from the records. The rules are listed
+in `docs/TRACE.md`.
+
+- D20. Reconstruction from usage is append-only by default. A usage log carries sizes, not
+  content, so a prompt that did not shrink is taken to be the previous prompt plus new
+  material. A provider read that falls short of the previous prompt on such a turn is not
+  turned into a guessed rewrite: the trace stays append-only and `reconcile` reports the
+  shortfall. Guessing would hide exactly the cache misses the tool exists to find.
+- D21. A prompt that shrank is a rewrite at the reported read. The provider read that many
+  leading tokens from its cache, so they were unchanged; anything beyond is unknown and is
+  taken as replaced. This is the smallest kept prefix consistent with the log, so imported
+  traces never credit a counterfactual with cache reuse the log does not support.
+- D22. The first prompt's cached part is the `system` segment, cut at the shallowest later
+  rewrite. That puts the replay's stable breakpoint where the provider demonstrably had an
+  entry. The breakpoints of the real harness are unknown and are not inferred.
+- D23. Timestamps: a field whose name ends in `Ms` is milliseconds; otherwise numbers below
+  1e11 are epoch seconds and larger ones milliseconds; strings are ISO 8601. A request without
+  a usable start time is an error, not a guess, because cache expiry depends on it.
+
+## 13. Hardening
+
+`test/hardening.test.ts` covers the inputs real logs produce.
+
+- Malformed traces: a table of bad lines with the line number and field each must report, and
+  a property that damages serialized traces (deleted and inserted characters, truncation,
+  swapped and duplicated lines, numbers replaced by other JSON values) and requires that
+  parsing either succeeds or fails with a `TraceError`, and that whatever parses is priced or
+  rejected with one of the documented error types. A leading byte order mark is ignored.
+- Clocks: any sequence of start and end times gives the ledger of the clamped clock (start
+  never before the previous start, end never before its own start) with one warning per
+  adjustment. A start that is moved forward usually leaves the recorded end behind it, which
+  is a second adjustment and a second warning for the same turn. An entry is alive strictly
+  before its expiry: a gap of the lifetime minus one millisecond reads, a gap of exactly the
+  lifetime does not.
+- Empty blocks: adding zero-token blocks to a session changes no token count and no cost under
+  anchored placement. The property holds for padding that is a function of the preceding
+  prompt, which is what a real harness produces (an empty tool result is empty every time).
+- Long sessions: a generated 10,000-turn session is replayed inside a time bound, and every
+  ledger total is recomputed with BigInt from token counts and prices.
+- Unknown names: `replay` and `reconcile` reject a model the profile lacks and name the
+  profile's models and the alias option. `optimalSchedule` and `regret` assign the profile's
+  own models and never read the recorded names, so they need no mapping.
+- Money: every component of every ledger is recomputed with BigInt from token counts and
+  prices, and a total past the exact range (section 2) throws instead of rounding. One session
+  never gets there; a caller adding up a corpus should sum per-session totals in a wider type.
+
+## 14. Recorded profiles
+
+`profiles/claude-api-2026-12-30.json` holds list prices and caching rules read from the two
+pages named in its `sources` on the date in its id.
+
+- D24. A recorded profile lists only models with one price per token class. A model whose
+  price depends on prompt length is left out, not approximated by its lower rate, until the
+  profile format can express the step. Tier numbers in a recorded profile order the models by
+  list price; they exist for `minTier` and are not a statement about quality. A profile with
+  `"synthetic": false` and no `sources` is rejected, and every result prints the as-of date, so
+  that a recorded sheet is never read as a current price.
+
+## 15. Command line behaviour
+
+Exit status 0 on success, 1 on bad input (one line on stderr, no stack trace), 2 on a usage
+error (the message and the command's usage on stderr). `reconcile` exits 1 when the predicted
+and reported usage differ on any turn, so it can gate a profile in CI. Results go to stdout
+and remarks to stderr, so `import` can be piped. A reader that closes the pipe early
+(`warm-prefix replay trace.jsonl | head`) ends the program quietly. `test/e2e.test.ts` checks
+all of this on the built program, run as a child process.
