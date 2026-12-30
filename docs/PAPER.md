@@ -105,8 +105,9 @@ price when the cheaper model costs 1/1.5 of the larger one, below 0.099 at 1/2 a
 0.031 at 1/3. With a read price of 0.10 times the input price and a 1.5x gap it is above the
 largest model from turn 30 (ratio 1.025).
 
-**Keep-alive (E3).** The rent-or-buy rule is within 1.954 of the best choice in hindsight for
-any pause, and a randomized rule within 1.542; no sampled pause exceeded either. With pauses
+**Keep-alive (E3).** With one ping at $0.0500 and one miss at $0.5750, the rent-or-buy rule
+costs at most 1.954 times the best choice in hindsight for any pause, and a randomized rule
+at most 1.542 times in expectation; no sampled pause exceeded either. With pauses
 drawn from an exponential distribution of mean 2 minutes the rule saves 90.1% against never
 pinging; at mean 10 minutes 76.9%; at mean 60 minutes it loses 6.1%, where a rule that knows
 the distribution sends no ping at all.
