@@ -1,5 +1,5 @@
 /**
- * Experiments E1-E6. Everything is a simulation on synthetic sessions under the stated
+ * Experiments E1-E7. Everything is a simulation on synthetic sessions under the stated
  * profiles; `warm-prefix bench` regenerates every number from a seed. The only values that
  * depend on the machine are the timings of E6.
  */
@@ -18,12 +18,21 @@ import {
   type Economics,
   type GapModel,
 } from './keepalive.js';
-import { fitSurvival } from './estimator.js';
+import {
+  DEFAULT_RUN_PRIOR,
+  expectedRemaining,
+  fitRunPriors,
+  fitSurvival,
+  posteriorRemaining,
+  remainingRunLengths,
+} from './estimator.js';
 import { replay } from './ledger.js';
 import { toUsd } from './money.js';
 import { optimalSchedule } from './optimal.js';
 import {
   alwaysFrontier,
+  breakEvenBayesPolicy,
+  breakEvenClairvoyantPolicy,
   breakEvenPolicy,
   breakEvenSurvivalPolicy,
   cacheBlind,
@@ -351,6 +360,7 @@ function e2(o: BenchOptions): Omit<ExperimentResult, 'seconds'> {
         compactionOnly,
         breakEvenPolicy(),
         breakEvenSurvivalPolicy(fitSurvival(training, tiers)),
+        breakEvenBayesPolicy(),
       ];
       const e = evaluate(sessions, profile, policies);
       if (profileId === 'generic-explicit') {
@@ -404,7 +414,7 @@ function e2(o: BenchOptions): Omit<ExperimentResult, 'seconds'> {
     setup: [
       `Synthetic sessions from the three scenario packs (seed ${String(o.seed)}), priced under the three synthetic profiles with a hard minimum tier per turn: generic-explicit (5x price step between tiers, explicit breakpoints), generic-narrow (2x step, same cache rules) and generic-automatic (5x and 4x steps, automatic prefix caching without a write premium, cached reads at 0.25 x input).`,
       ...setup,
-      'break-even uses a fixed horizon of 8 turns and hysteresis 0.25; break-even-survival fits run lengths on separately generated sessions of the same scenario (seed + 1000).',
+      'break-even uses a fixed horizon of 8 turns and hysteresis 0.25; break-even-survival fits run lengths on separately generated sessions of the same scenario (seed + 1000); break-even-bayes starts every session from a prior of one run of 8 turns and uses no other sessions.',
       '"cost / optimum" is total policy cost over total hindsight-optimal cost; median and worst are per-session ratios.',
     ],
     tables: [
@@ -892,6 +902,190 @@ function e6(o: BenchOptions): Omit<ExperimentResult, 'seconds'> {
   };
 }
 
+/* ----------------------------------------------------------------------- E7 */
+
+function e7(o: BenchOptions): Omit<ExperimentResult, 'seconds'> {
+  const sizes: Record<ScenarioName, number> = o.smoke
+    ? { interactive: 6, implementation: 2, mission: 1 }
+    : { interactive: 60, implementation: 20, mission: 6 };
+  const scenarios = Object.keys(sizes) as ScenarioName[];
+  const corpus = (
+    scenario: ScenarioName,
+    model: string,
+  ): { test: Session[]; train: Session[] } => ({
+    test: synthesize({ scenario, seed: o.seed, sessions: sizes[scenario], model }),
+    train: synthesize({
+      scenario,
+      seed: o.seed + 1_000,
+      sessions: Math.max(2, Math.ceil(sizes[scenario] / 2)),
+      model,
+    }),
+  });
+
+  // Where the horizon of the break-even rule comes from. cache-blind is there for reference.
+  const sources = [
+    'cache-blind',
+    'fixed 2',
+    'fixed 8',
+    'fixed 32',
+    'survival curve',
+    'Bayes',
+    'Bayes + corpus',
+    'true length',
+  ] as const;
+  const regretRows: (string | number)[][] = [];
+  const findings: string[] = [];
+  const index = (name: (typeof sources)[number]): number => sources.indexOf(name);
+  let rowCount = 0;
+  let longEqualsBlind = 0;
+  let truthLowest = 0;
+  let truthBelowBlind = 0;
+  let bayesBelowCurve = 0;
+  let bayesWorst = { points: 0, where: '' };
+  for (const profileId of ['generic-explicit', 'generic-narrow', 'generic-automatic']) {
+    const profile = loadProfile(profileId);
+    const top = profile.models.reduce((a, b) => (b.tier > a.tier ? b : a)).id;
+    const tiers = profile.models.map((m) => m.tier);
+    const ratios: Record<string, number[]> = {};
+    for (const scenario of scenarios) {
+      const { test, train } = corpus(scenario, top);
+      const fixed: Policy[] = [
+        cacheBlind,
+        breakEvenPolicy(2),
+        breakEvenPolicy(8),
+        breakEvenPolicy(32),
+        breakEvenSurvivalPolicy(fitSurvival(train, tiers)),
+        breakEvenBayesPolicy(),
+        breakEvenBayesPolicy(DEFAULT_RUN_PRIOR, fitRunPriors(train, tiers)),
+      ];
+      const totals = sources.map(() => 0);
+      let optimal = 0;
+      for (const s of test) {
+        optimal += toUsd(optimalSchedule(s, profile).total);
+        [...fixed, breakEvenClairvoyantPolicy(s)].forEach((p, i) => {
+          totals[i] = totals[i]! + cost(runPolicy(s, p, profile).ledger);
+        });
+      }
+      regretRows.push([profileId, scenario, ...totals.map((t) => f3(t / optimal))]);
+      sources.forEach((name, i) => (ratios[name] ??= []).push(totals[i]! / optimal));
+      rowCount++;
+      const at = (name: (typeof sources)[number]): number => totals[index(name)]!;
+      if (Math.abs(at('fixed 32') - at('cache-blind')) <= 1e-9 * at('cache-blind')) {
+        longEqualsBlind++;
+      }
+      if (at('true length') <= Math.min(...totals)) truthLowest++;
+      if (at('true length') < at('cache-blind')) truthBelowBlind++;
+      if (at('Bayes') < at('survival curve')) bayesBelowCurve++;
+      const behind = (100 * (at('Bayes') - at('survival curve'))) / optimal;
+      if (behind > bayesWorst.points) {
+        bayesWorst = { points: behind, where: `${profileId}, ${scenario}` };
+      }
+    }
+    const span = (name: string): string => {
+      const r = ratios[name]!;
+      return `${f3(Math.min(...r))} to ${f3(Math.max(...r))}`;
+    };
+    findings.push(
+      `${profileId}: with the true length of every stretch the rule is at ${span('true length')} x the optimum; with a fixed horizon of 8 turns at ${span('fixed 8')}, with the survival curve at ${span('survival curve')}, with the Bayesian estimate at ${span('Bayes')} (${span('Bayes + corpus')} with a corpus prior); cache-blind is at ${span('cache-blind')}.`,
+    );
+  }
+
+  // How far each estimate is from the truth, in turns, per scenario and tier.
+  const reference = loadProfile('generic-explicit');
+  const top = reference.models.reduce((a, b) => (b.tier > a.tier ? b : a)).id;
+  const tiers = [...new Set(reference.models.map((m) => m.tier))].sort((a, b) => a - b);
+  const errorRows: (string | number)[][] = [];
+  let errorRowCount = 0;
+  let bayesLargestError = 0;
+  for (const scenario of scenarios) {
+    const { test, train } = corpus(scenario, top);
+    const curve = fitSurvival(train, tiers);
+    const priors = fitRunPriors(train, tiers);
+    for (const tier of tiers) {
+      const estimators: ((past: readonly number[], age: number) => number)[] = [
+        () => 8,
+        (_past, age) => expectedRemaining(curve, tier, age),
+        (past, age) => posteriorRemaining(DEFAULT_RUN_PRIOR, past, age),
+        (past, age) => posteriorRemaining(priors[String(tier)]!, past, age),
+      ];
+      const absolute = estimators.map(() => 0);
+      let points = 0;
+      let truthSum = 0;
+      for (const s of test) {
+        const truth = remainingRunLengths(s, tier);
+        const past: number[] = [];
+        let age = 0;
+        truth.forEach((left) => {
+          if (left === 0) {
+            if (age > 0) past.push(age);
+            age = 0;
+            return;
+          }
+          age++;
+          points++;
+          truthSum += left;
+          estimators.forEach((estimate, i) => {
+            absolute[i] = absolute[i]! + Math.abs(estimate(past, age) - left);
+          });
+        });
+      }
+      errorRows.push([
+        scenario,
+        tier,
+        points,
+        points === 0 ? 'n/a' : (truthSum / points).toFixed(1),
+        ...absolute.map((a) => (points === 0 ? 'n/a' : (a / points).toFixed(1))),
+      ]);
+      if (points > 0) {
+        errorRowCount++;
+        if (absolute[2]! >= Math.max(...absolute)) bayesLargestError++;
+      }
+    }
+  }
+  findings.push(
+    `A fixed horizon of 32 turns gives the same total as cache-blind in ${String(longEqualsBlind)} of ${String(rowCount)} rows.`,
+    `Knowing the true length is not enough to beat cache-blind everywhere: the rule with the true length is below cache-blind in ${String(truthBelowBlind)} of ${String(rowCount)} rows and the lowest of the eight columns in ${String(truthLowest)}.`,
+    `The Bayesian estimate, which uses no other sessions, is below the survival curve fitted on a corpus in ${String(bayesBelowCurve)} of ${String(rowCount)} rows` +
+      (bayesWorst.points > 0
+        ? `; where it is behind, the largest gap is ${bayesWorst.points.toFixed(1)} points (${bayesWorst.where}).`
+        : '.'),
+    `A smaller estimation error does not order the policies: the same Bayesian estimate has the largest mean absolute error of the four estimators in ${String(bayesLargestError)} of the ${String(errorRowCount)} rows of the second table.`,
+  );
+
+  return {
+    id: 'E7',
+    title: 'What the remaining-turns estimate is worth to the break-even rule',
+    setup: [
+      `The sessions of E2 (seed ${String(o.seed)}): ${scenarios.map((sc) => `${String(sizes[sc])} ${sc}`).join(', ')}, with their worker sessions, under the three synthetic profiles and a hard minimum tier per turn.`,
+      'One rule, the break-even rule with hysteresis 0.25, run with seven sources for its horizon (the number of turns a candidate model is expected to keep the session): fixed guesses of 2, 8 and 32 turns; the mean residual length from an empirical survival curve fitted on separately generated sessions (seed + 1000); the Bayesian estimate, which starts each session from a prior of one run of 8 turns and updates it with the runs that session has shown; the same with the prior first updated on the separately generated sessions; and the true number of turns the stretch has left, which no harness can know.',
+      'The first table is total cost over total hindsight-optimal cost. cache-blind is not a break-even rule; it is listed for reference.',
+      'The second table measures the estimates themselves on the generic-explicit tiers: at every turn a tier may run, the absolute difference between the estimate and the true number of turns left in that stretch, averaged. A stretch of the top tier is the whole session.',
+    ],
+    tables: [
+      {
+        caption: 'Cost relative to the hindsight optimum, by source of the horizon',
+        header: ['profile', 'scenario', ...sources],
+        rows: regretRows,
+      },
+      {
+        caption: 'Mean absolute error of the horizon estimates, in turns',
+        header: [
+          'scenario',
+          'tier',
+          'decision points',
+          'mean true length left',
+          'fixed 8',
+          'survival curve',
+          'Bayes',
+          'Bayes + corpus',
+        ],
+        rows: errorRows,
+      },
+    ],
+    findings,
+  };
+}
+
 const EXPERIMENTS: Record<string, (o: BenchOptions) => Omit<ExperimentResult, 'seconds'>> = {
   E1: e1,
   E2: e2,
@@ -899,6 +1093,7 @@ const EXPERIMENTS: Record<string, (o: BenchOptions) => Omit<ExperimentResult, 's
   E4: e4,
   E5: e5,
   E6: e6,
+  E7: e7,
 };
 
 export const EXPERIMENT_IDS = Object.keys(EXPERIMENTS);

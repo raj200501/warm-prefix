@@ -74,3 +74,94 @@ export function survival(curve: SurvivalCurve, tier: number, age: number): numbe
   for (const l of lengths) if (l >= age) n++;
   return n / lengths.length;
 }
+
+/**
+ * Bayesian remaining-turns estimator. It needs no corpus: it starts from a prior and learns
+ * from the runs the session itself has shown so far.
+ *
+ * Model: after each turn of a run, the run ends with probability p, the same after every turn
+ * and unknown, so run lengths are geometric. With the prior p ~ Beta(a, b) the posterior after
+ * seeing `ends` completed runs and `survived` turns that were followed by another turn of the
+ * same run is Beta(a + ends, b + survived), and the expected number of turns left in the
+ * current run, counting the turn about to be sent, is
+ *
+ *     E[1 / p] = (a + b + ends + survived - 1) / (a + ends - 1).
+ *
+ * The prior is written as a mean run length and a weight in runs: a = weight + 1 and
+ * b = weight * (meanRun - 1), which turns the estimate into
+ *
+ *     (weight * meanRun + turns seen in runs) / (weight + completed runs),
+ *
+ * a weighted mean of the prior and of what was seen. A run that is still going counts its
+ * turns and no end, so the estimate grows while a run lasts.
+ */
+export interface RunPrior {
+  /** Prior mean run length in turns, at least 1. */
+  meanRun: number;
+  /** How many observed runs the prior is worth. Greater than 0. */
+  weight: number;
+}
+
+/** A weak prior: one run of eight turns, the fixed horizon of the plain break-even rule. */
+export const DEFAULT_RUN_PRIOR: RunPrior = { meanRun: 8, weight: 1 };
+
+function checkPrior(prior: RunPrior): void {
+  if (!Number.isFinite(prior.meanRun) || prior.meanRun < 1) {
+    throw new RangeError('a run prior needs meanRun >= 1');
+  }
+  if (!Number.isFinite(prior.weight) || prior.weight <= 0) {
+    throw new RangeError('a run prior needs weight > 0');
+  }
+}
+
+/** The prior after seeing completed runs of the given lengths: the conjugate update. */
+export function updateRunPrior(prior: RunPrior, lengths: readonly number[]): RunPrior {
+  checkPrior(prior);
+  if (lengths.length === 0) return prior;
+  const weight = prior.weight + lengths.length;
+  const turns = lengths.reduce((n, l) => n + l, 0);
+  return { meanRun: (prior.weight * prior.meanRun + turns) / weight, weight };
+}
+
+/** One prior per tier, updated with the runs of a corpus. Keys are tiers as decimal strings. */
+export function fitRunPriors(
+  corpus: readonly Session[],
+  tiers: readonly number[],
+  prior: RunPrior = DEFAULT_RUN_PRIOR,
+): Record<string, RunPrior> {
+  const out: Record<string, RunPrior> = {};
+  for (const tier of new Set(tiers)) {
+    out[String(tier)] = updateRunPrior(
+      prior,
+      corpus.flatMap((s) => runLengths(s, tier)),
+    );
+  }
+  return out;
+}
+
+/**
+ * Posterior expected number of turns left in a run that has lasted `age` turns including the
+ * one about to be sent (age >= 1), given the lengths of the runs that have already ended.
+ */
+export function posteriorRemaining(
+  prior: RunPrior,
+  completed: readonly number[],
+  age: number,
+): number {
+  const p = updateRunPrior(prior, completed);
+  return (p.weight * p.meanRun + Math.max(0, age - 1)) / p.weight;
+}
+
+/**
+ * Turns left in the run of each turn, counting the turn itself; 0 where the tier may not run
+ * the turn. This is what an estimator is trying to guess.
+ */
+export function remainingRunLengths(session: Session, tier: number): number[] {
+  const out = new Array<number>(session.turns.length).fill(0);
+  let left = 0;
+  for (let t = session.turns.length - 1; t >= 0; t--) {
+    left = (session.turns[t]!.minTier ?? 0) <= tier ? left + 1 : 0;
+    out[t] = left;
+  }
+  return out;
+}

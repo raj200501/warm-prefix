@@ -250,6 +250,13 @@ ledger code as `replay`; `regret` divides by the hindsight optimum under the sam
 - `break-even-survival`: the same rule with the horizon estimated per decision as the mean
   residual length of the current stretch, from an empirical survival curve of how long
   stretches of each minimum tier last in a corpus (`fitSurvival`).
+- `break-even-bayes`: the same rule with a horizon that needs no corpus. A Beta prior on the
+  chance that a stretch ends after a turn is updated with the stretches the session has shown
+  so far (`posteriorRemaining`, section 6 of `docs/THEORY.md`). Each decision carries the
+  lengths of the earlier stretches of every model for this (`pastRuns`).
+- `breakEvenClairvoyantPolicy` is not an online policy and not in the command line: it gives
+  the rule the true number of turns each stretch has left. It separates the regret of the
+  estimate from the regret of the rule (`bench/results/E7.md`).
 
 - D26. Whether the cache of the model being left survives a detour is judged against the
   real expiry of its entry: the detour is expected to end `horizon` mean intervals from now,
@@ -260,6 +267,15 @@ ledger code as `replay`; `regret` divides by the hindsight optimum under the sam
   test that pins this is in `test/policy.test.ts`. On the synthetic corpus the correction
   moves the totals of E2 by less than one point, in both directions: there the detours it
   now refuses were often long enough to pay anyway.
+
+- D27. The Bayesian estimator assumes geometric stretch lengths because that is the model
+  with a conjugate prior and a one-line estimate. It fits whole-session lengths badly (second
+  table of E7) and was left as it is: E7 shows that the horizon is not what limits the rule.
+  With the true length of every stretch the rule is still above cache-blind on the 5x ladder.
+  What is left is the rest of the rule, which prices the stay as if the current model's cache
+  were read on every turn of the horizon, whatever the gaps between them, and charges the way
+  back as a full rewrite unless the entry is expected to outlive the detour. That reading was
+  not tested further.
 
 - D14. The policies are deliberately simple and their regret is reported as measured. On the
   synthetic corpus `cache-blind` is close to the optimum when the price step between tiers is

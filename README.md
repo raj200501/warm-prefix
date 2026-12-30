@@ -111,8 +111,9 @@ On top of the ledger:
   whose state is the cache contents of every model. A property test checks it against brute
   force.
 - Online policies (`always-frontier`, `cache-blind`, `compaction-only`, `break-even`,
-  `break-even-survival`) decide one turn at a time behind one interface; `regret` is their
-  cost minus the optimum.
+  `break-even-survival`, `break-even-bayes`) decide one turn at a time behind one interface;
+  `regret` is their cost minus the optimum. The last two estimate how many turns a cheaper
+  model can keep the session: from a corpus, or from the session itself.
 - `shouldSwitch` and `breakEven` answer one decision in closed form (switch, compaction, fork
   versus spec for a subagent), with a numeric fallback; each form is unit-tested against the
   simulator.
@@ -202,8 +203,9 @@ cache-blind           $6.642997           1.038   $0.240744        42
 compaction-only      $16.132887           2.520   $9.730634        15
 break-even            $7.908568           1.235   $1.506315        30
 break-even-survival   $6.868932           1.073   $0.466679        31
+break-even-bayes      $6.941118           1.084   $0.538865        30
 
-break-even: horizon 8 turns, hysteresis 0.25. break-even-survival: run lengths fitted on 1 session(s) of this file (in-sample; pass --corpus for a held-out fit).
+break-even: horizon 8 turns, hysteresis 0.25. break-even-survival: run lengths fitted on 1 session(s) of this file (in-sample; pass --corpus for a held-out fit). break-even-bayes: prior of 1 run of 8 turns, updated during the session; no corpus.
 ```
 
 `npm run demo` walks through the same session with the library API in under a second and
@@ -361,15 +363,15 @@ hindsight optimum, because that optimum is a search over models only (see Limita
 
 ## Experiments
 
-All six experiments are simulations on synthetic sessions under the stated profiles and
+All seven experiments are simulations on synthetic sessions under the stated profiles and
 assumptions. Nothing below was measured against a provider, and no number is a statement about
 any real model. `bench/results/` holds the full tables with the setup of each experiment.
 
 Generated on 2026-12-30 with Node v22.24.0 on linux x64, 4 x Intel(R) Xeon(R) Processor @
 2.10GHz, 16 GB RAM; seed 1. Regenerate everything with `npx warm-prefix bench` (about three
 minutes on that machine, most of it E6), or one experiment with
-`npx warm-prefix bench --only E1`. E1 to E5 are deterministic: the same seed gives the same
-tables. The timings in E6 depend on the machine.
+`npx warm-prefix bench --only E1`. E1 to E5 and E7 are deterministic: the same seed gives the
+same tables. The timings in E6 depend on the machine.
 
 ### E1. When cache-blind routing costs more than not routing
 
@@ -407,25 +409,25 @@ turns, 20 implementation sessions with 3,985 turns, 6 missions with 68 worker se
 4,273 turns) under the three synthetic profiles. Values are total policy cost over total
 hindsight-optimal cost.
 
-| profile                     | scenario       | always-frontier | cache-blind | compaction-only | break-even | break-even-survival |
-| --------------------------- | -------------- | --------------- | ----------- | --------------- | ---------- | ------------------- |
-| generic-explicit (5x steps) | interactive    | 1.676           | 1.070       | 1.537           | 1.114      | 1.124               |
-| generic-explicit            | implementation | 2.694           | 1.045       | 1.879           | 1.217      | 1.058               |
-| generic-explicit            | mission        | 3.702           | 1.036       | 1.730           | 1.143      | 1.060               |
-| generic-narrow (2x steps)   | interactive    | 1.224           | 1.139       | 1.190           | 1.117      | 1.143               |
-| generic-narrow              | implementation | 1.584           | 1.090       | 1.308           | 1.217      | 1.081               |
-| generic-narrow              | mission        | 1.884           | 1.074       | 1.250           | 1.164      | 1.106               |
-| generic-automatic           | interactive    | 2.086           | 1.009       | 1.903           | 1.009      | 1.020               |
-| generic-automatic           | implementation | 3.274           | 1.008       | 2.248           | 1.008      | 1.018               |
-| generic-automatic           | mission        | 4.529           | 1.005       | 1.951           | 1.005      | 1.016               |
+| profile                     | scenario       | always-frontier | cache-blind | compaction-only | break-even | break-even-survival | break-even-bayes |
+| --------------------------- | -------------- | --------------- | ----------- | --------------- | ---------- | ------------------- | ---------------- |
+| generic-explicit (5x steps) | interactive    | 1.676           | 1.070       | 1.537           | 1.114      | 1.124               | 1.111            |
+| generic-explicit            | implementation | 2.694           | 1.045       | 1.879           | 1.217      | 1.058               | 1.083            |
+| generic-explicit            | mission        | 3.702           | 1.036       | 1.730           | 1.143      | 1.060               | 1.068            |
+| generic-narrow (2x steps)   | interactive    | 1.224           | 1.139       | 1.190           | 1.117      | 1.143               | 1.122            |
+| generic-narrow              | implementation | 1.584           | 1.090       | 1.308           | 1.217      | 1.081               | 1.134            |
+| generic-narrow              | mission        | 1.884           | 1.074       | 1.250           | 1.164      | 1.106               | 1.093            |
+| generic-automatic           | interactive    | 2.086           | 1.009       | 1.903           | 1.009      | 1.020               | 1.013            |
+| generic-automatic           | implementation | 3.274           | 1.008       | 2.248           | 1.008      | 1.018               | 1.015            |
+| generic-automatic           | mission        | 4.529           | 1.005       | 1.951           | 1.005      | 1.016               | 1.013            |
 
 This is not the result the project set out to show. With a 5x price step between tiers,
 cache-blind routing has the lowest regret of the online policies in every scenario, and the
-two break-even policies are worse than it by 1 to 17 points. A likely reading: the cheaper
+three break-even policies are worse than it by 1 to 17 points. A likely reading: the cheaper
 model wins so soon after a cold start that waiting for a break-even costs more than the cache
 it protects. With 2x steps a break-even policy has the lowest regret in two of three
 scenarios, by 1 to 2 points. Without a write premium (`generic-automatic`) cache-blind and
-both break-even policies are within 2.0% of the optimum. Single sessions are far from the
+all three break-even policies are within 2.0% of the optimum. Single sessions are far from the
 totals: the worst one is at 1.468 for cache-blind and 1.528 for break-even-survival on
 `generic-explicit` interactive.
 
@@ -511,6 +513,38 @@ grows steeply with the number of models whose caches can be warm at once: five m
 seconds for 1,023 turns. `optimalSchedule` with `maxStates` keeps the cheapest states per turn
 instead; at width 256 it returned the exact optimum on every length where both ran, which is
 an observation on these sessions, not a guarantee.
+
+### E7. What the remaining-turns estimate is worth
+
+`npx warm-prefix bench --only E7`. The sessions of E2 and one rule, the break-even rule, with
+seven sources for its horizon: fixed guesses of 2, 8 and 32 turns; the survival curve fitted
+on other sessions; the Bayesian estimate, which starts each session from a prior of one run
+of 8 turns and learns from the session itself; the same with the prior fitted on other
+sessions first; and the true number of turns each stretch has left, which no harness can
+know. Values are total cost over the hindsight optimum; cache-blind is there for reference.
+
+| profile           | scenario       | cache-blind | fixed 2 | fixed 8 | fixed 32 | survival curve | Bayes | Bayes + corpus | true length |
+| ----------------- | -------------- | ----------- | ------- | ------- | -------- | -------------- | ----- | -------------- | ----------- |
+| generic-explicit  | interactive    | 1.070       | 1.089   | 1.114   | 1.070    | 1.124          | 1.111 | 1.127          | 1.092       |
+| generic-explicit  | implementation | 1.045       | 1.140   | 1.217   | 1.045    | 1.058          | 1.083 | 1.058          | 1.072       |
+| generic-explicit  | mission        | 1.036       | 1.192   | 1.143   | 1.036    | 1.060          | 1.068 | 1.059          | 1.060       |
+| generic-narrow    | interactive    | 1.139       | 1.129   | 1.117   | 1.139    | 1.143          | 1.122 | 1.142          | 1.099       |
+| generic-narrow    | implementation | 1.090       | 1.299   | 1.217   | 1.090    | 1.081          | 1.134 | 1.088          | 1.082       |
+| generic-narrow    | mission        | 1.074       | 1.374   | 1.164   | 1.074    | 1.106          | 1.093 | 1.102          | 1.071       |
+| generic-automatic | interactive    | 1.009       | 1.014   | 1.009   | 1.009    | 1.020          | 1.013 | 1.020          | 1.015       |
+| generic-automatic | implementation | 1.008       | 1.009   | 1.008   | 1.008    | 1.018          | 1.015 | 1.018          | 1.014       |
+| generic-automatic | mission        | 1.005       | 1.015   | 1.005   | 1.005    | 1.016          | 1.013 | 1.016          | 1.010       |
+
+The estimate is not what holds the rule back. With the true length of every stretch it is
+still at 1.060 to 1.092 x the optimum on the 5x ladder, where cache-blind is at 1.036 to
+1.070. It is below cache-blind in 3 of 9 rows, the three of the 2x ladder, and the lowest
+column in 2. A fixed horizon of 32 turns gives the same total as cache-blind in all nine rows.
+The Bayesian estimate, which needs no corpus, is below the survival curve in 6 of 9 rows and
+behind it by at most 5.4 points (`generic-narrow`, implementation). Estimation error does not
+order the policies: measured in turns against the true length left, that same estimate has
+the largest mean absolute error of the four estimators in 8 of 9 combinations of scenario and
+tier (5.2 turns against 1.7 for the survival curve on the lowest tier of the interactive
+sessions; `bench/results/E7.md` has the table).
 
 ## Assumptions behind counterfactual pricing
 
@@ -633,7 +667,6 @@ Not done yet:
 - Entry pruning in replay, so that sessions which only ever append stay linear.
 - Pricing a forked subagent against its parent's cache across sessions.
 - More usage-log formats.
-- An experiment that isolates the effect of the remaining-turns estimate on regret.
 - Publishing the package to the npm registry.
 
 ## Documentation

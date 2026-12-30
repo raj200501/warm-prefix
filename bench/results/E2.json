@@ -16,7 +16,7 @@
     "interactive: 60 sessions, 1149 turns in total.",
     "implementation: 20 sessions, 3985 turns in total.",
     "mission: 6 sessions and their 68 worker sessions, 4273 turns in total.",
-    "break-even uses a fixed horizon of 8 turns and hysteresis 0.25; break-even-survival fits run lengths on separately generated sessions of the same scenario (seed + 1000).",
+    "break-even uses a fixed horizon of 8 turns and hysteresis 0.25; break-even-survival fits run lengths on separately generated sessions of the same scenario (seed + 1000); break-even-bayes starts every session from a prior of one run of 8 turns and uses no other sessions.",
     "\"cost / optimum\" is total policy cost over total hindsight-optimal cost; median and worst are per-session ratios."
   ],
   "tables": [
@@ -95,6 +95,16 @@
         ],
         [
           "generic-explicit",
+          "interactive",
+          "break-even-bayes",
+          "$32.03",
+          "1.111",
+          "1.062",
+          "1.439",
+          "28.5"
+        ],
+        [
+          "generic-explicit",
           "implementation",
           "hindsight optimum",
           "$150.69",
@@ -155,6 +165,16 @@
         ],
         [
           "generic-explicit",
+          "implementation",
+          "break-even-bayes",
+          "$163.21",
+          "1.083",
+          "1.057",
+          "1.226",
+          "11.6"
+        ],
+        [
+          "generic-explicit",
           "mission",
           "hindsight optimum",
           "$118.31",
@@ -212,6 +232,16 @@
           "1.000",
           "1.440",
           "8.4"
+        ],
+        [
+          "generic-explicit",
+          "mission",
+          "break-even-bayes",
+          "$126.35",
+          "1.068",
+          "1.000",
+          "1.563",
+          "8.1"
         ],
         [
           "generic-narrow",
@@ -275,6 +305,16 @@
         ],
         [
           "generic-narrow",
+          "interactive",
+          "break-even-bayes",
+          "$44.28",
+          "1.122",
+          "1.087",
+          "1.491",
+          "20.5"
+        ],
+        [
+          "generic-narrow",
           "implementation",
           "hindsight optimum",
           "$256.31",
@@ -335,6 +375,16 @@
         ],
         [
           "generic-narrow",
+          "implementation",
+          "break-even-bayes",
+          "$290.72",
+          "1.134",
+          "1.102",
+          "1.331",
+          "7.9"
+        ],
+        [
+          "generic-narrow",
           "mission",
           "hindsight optimum",
           "$232.50",
@@ -392,6 +442,16 @@
           "1.021",
           "1.594",
           "5.6"
+        ],
+        [
+          "generic-narrow",
+          "mission",
+          "break-even-bayes",
+          "$254.14",
+          "1.093",
+          "1.007",
+          "1.589",
+          "5.4"
         ],
         [
           "generic-automatic",
@@ -455,6 +515,16 @@
         ],
         [
           "generic-automatic",
+          "interactive",
+          "break-even-bayes",
+          "$11.02",
+          "1.013",
+          "1.000",
+          "1.116",
+          "35.2"
+        ],
+        [
+          "generic-automatic",
           "implementation",
           "hindsight optimum",
           "$68.32",
@@ -515,6 +585,16 @@
         ],
         [
           "generic-automatic",
+          "implementation",
+          "break-even-bayes",
+          "$69.36",
+          "1.015",
+          "1.012",
+          "1.061",
+          "13.8"
+        ],
+        [
+          "generic-automatic",
           "mission",
           "hindsight optimum",
           "$56.74",
@@ -572,6 +652,16 @@
           "1.000",
           "1.080",
           "9.1"
+        ],
+        [
+          "generic-automatic",
+          "mission",
+          "break-even-bayes",
+          "$57.49",
+          "1.013",
+          "1.000",
+          "1.080",
+          "9.0"
         ]
       ]
     }
@@ -587,5 +677,5 @@
     "generic-automatic, implementation: lowest regret is cache-blind at 1.008 x the optimum; always-frontier is at 3.274 x.",
     "generic-automatic, mission: lowest regret is cache-blind at 1.005 x the optimum; always-frontier is at 4.529 x."
   ],
-  "seconds": 6.375932182000001
+  "seconds": 6.678735001
 }

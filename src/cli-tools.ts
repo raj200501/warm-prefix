@@ -119,6 +119,7 @@ function reportCommand(args: Args, io: Io): number {
     { kind: 'compaction-only' },
     { kind: 'break-even' },
     { kind: 'break-even-survival', curve },
+    { kind: 'break-even-bayes' },
   ];
   // The optimum and the policies choose models only; say so when the recording has pings.
   const pings = ledger.keepAlives.length > 0 ? ', without keep-alive pings' : '';
@@ -313,7 +314,7 @@ export const toolCommands: Command[] = [
   {
     name: 'bench',
     usage: 'bench [--smoke] [--only E1,E2] [--seed <n>] [--out <dir>]',
-    summary: 'regenerate the experiments E1-E6 into bench/results',
+    summary: 'regenerate the experiments E1-E7 into bench/results',
     options: [
       '--smoke                 small sizes: checks that every experiment runs (about 10 s)',
       `--only <ids>            comma-separated subset of ${EXPERIMENT_IDS.join(', ')}`,

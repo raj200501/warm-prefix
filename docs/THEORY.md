@@ -223,3 +223,47 @@ where `j*` is the best limit of 5.4 for that class, and `B` uses the class's own
 (a miss re-writes at the same class). `chooseLifetime` returns the class with the lowest total
 and the alternatives. A long class wins when little is written now compared with what is at
 stake during the gap, and loses when the request writes the whole prefix anyway.
+
+## 6. How many turns are left
+
+Section 2 needs `n`, the number of turns a candidate model will keep the session. For a model
+of tier `k` that is the length of the current stretch of turns with a minimum tier of at most
+`k`. Two estimators are implemented. Both estimate the number of turns left counting the one
+about to be sent, for a stretch that has lasted `age` turns including it.
+
+**Survival curve.** With the stretch lengths `L_1..L_m` of a corpus, the mean residual length
+is
+
+```text
+E[L - age + 1 | L >= age] = mean of (L_i - age + 1) over the L_i >= age
+```
+
+and 1 when no stretch of the corpus reached that age.
+
+**Bayesian estimate.** Assume that after each turn the stretch ends with probability `p`,
+the same after every turn, so that lengths are geometric: `P(L = l) = p * (1 - p)^(l - 1)`
+and, given `p`, the expected number of turns left is `1/p` at any age. `p` is unknown. With
+the prior `p ~ Beta(a, b)` and the evidence of `e` stretches that have ended and `s` turns
+that were followed by another turn of the same stretch (the `age - 1` turns of the current
+one included), the posterior is `Beta(a + e, b + s)`, and
+
+```text
+E[1/p] = B(a + e - 1, b + s) / B(a + e, b + s) = (a + e + b + s - 1) / (a + e - 1)
+```
+
+for `a + e > 1`. Writing the prior as a mean length `m` worth `w` stretches, `a = w + 1` and
+`b = w * (m - 1)`, and using that the ended stretches account for `sum L_i = e + s_ended`
+turns:
+
+```text
+estimate = (w * m + sum L_i + age - 1) / (w + e)
+```
+
+a weighted mean of the prior and of what the session has shown, which grows by `1/(w + e)`
+with every turn the current stretch survives. The default prior is `m = 8`, `w = 1`.
+`updateRunPrior` is the same update applied to the stretches of a corpus. A unit test
+compares the closed form with a numerical integral of the posterior.
+
+The geometric model is a convenience. `bench/results/E7.md` measures how far both estimators
+are from the true lengths and what that costs: little, because the horizon is not what limits
+the rule of section 2.

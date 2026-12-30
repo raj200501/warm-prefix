@@ -6,7 +6,14 @@
  * happened on earlier turns. It never sees the turn's own output or anything later.
  */
 import { runCost, shouldSwitch, type Rates } from './breakeven.js';
-import { expectedRemaining, type SurvivalCurve } from './estimator.js';
+import {
+  DEFAULT_RUN_PRIOR,
+  expectedRemaining,
+  posteriorRemaining,
+  remainingRunLengths,
+  type RunPrior,
+  type SurvivalCurve,
+} from './estimator.js';
 import { InfeasibleError, modelIndexOf, prepare, Simulator } from './ledger.js';
 import type { Pico } from './money.js';
 import { optimalSchedule, type Constraints } from './optimal.js';
@@ -35,6 +42,8 @@ export interface ModelOption {
   outputMultiplier: number;
   /** Consecutive turns, this one included, that the model has been allowed to run. */
   feasibleRun: number;
+  /** Lengths of the earlier stretches of turns the model was allowed to run, oldest first. */
+  pastRuns: readonly number[];
 }
 
 /** Everything a policy may use for one decision. */
@@ -67,7 +76,15 @@ export type PolicySpec =
   | { kind: 'cache-blind' }
   | { kind: 'compaction-only' }
   | { kind: 'break-even'; horizon?: number; hysteresis?: number }
-  | { kind: 'break-even-survival'; curve: SurvivalCurve; hysteresis?: number };
+  | { kind: 'break-even-survival'; curve: SurvivalCurve; hysteresis?: number }
+  | {
+      kind: 'break-even-bayes';
+      /** Prior for every tier; the default is one run of eight turns. */
+      prior?: RunPrior;
+      /** Priors for single tiers, keyed by tier, for example from `fitRunPriors`. */
+      tierPriors?: Record<string, RunPrior>;
+      hysteresis?: number;
+    };
 
 export const POLICY_KINDS = [
   'always-frontier',
@@ -75,6 +92,7 @@ export const POLICY_KINDS = [
   'compaction-only',
   'break-even',
   'break-even-survival',
+  'break-even-bayes',
 ] as const;
 
 const feasible = (d: Decision): ModelOption[] => {
@@ -227,6 +245,48 @@ export function breakEvenSurvivalPolicy(curve: SurvivalCurve, hysteresis = 0.25)
   };
 }
 
+/**
+ * The same rule, with the horizon from the Bayesian estimator: a prior on run lengths, updated
+ * during the session with the runs that have ended and the age of the current one. It needs no
+ * corpus; `tierPriors` can carry priors fitted on one.
+ */
+export function breakEvenBayesPolicy(
+  prior: RunPrior = DEFAULT_RUN_PRIOR,
+  tierPriors: Record<string, RunPrior> = {},
+  hysteresis = 0.25,
+): Policy {
+  return {
+    name: 'break-even-bayes',
+    choose: (d) =>
+      breakEvenChoice(
+        d,
+        (m) => posteriorRemaining(tierPriors[String(m.tier)] ?? prior, m.pastRuns, m.feasibleRun),
+        hysteresis,
+      ),
+  };
+}
+
+/**
+ * The same rule with the true horizon: for every candidate, the number of turns its current
+ * stretch really has left in this session. No harness can run it; it shows how much of the
+ * rule's regret is the horizon estimate and how much is the rule.
+ */
+export function breakEvenClairvoyantPolicy(session: Session, hysteresis = 0.25): Policy {
+  const byTier = new Map<number, number[]>();
+  const remaining = (tier: number): number[] => {
+    let r = byTier.get(tier);
+    if (!r) {
+      r = remainingRunLengths(session, tier);
+      byTier.set(tier, r);
+    }
+    return r;
+  };
+  return {
+    name: 'break-even-clairvoyant',
+    choose: (d) => breakEvenChoice(d, (m) => remaining(m.tier)[d.turn] ?? 1, hysteresis),
+  };
+}
+
 export function makePolicy(spec: PolicySpec): Policy {
   switch (spec.kind) {
     case 'always-frontier':
@@ -239,6 +299,8 @@ export function makePolicy(spec: PolicySpec): Policy {
       return breakEvenPolicy(spec.horizon, spec.hysteresis);
     case 'break-even-survival':
       return breakEvenSurvivalPolicy(spec.curve, spec.hysteresis);
+    case 'break-even-bayes':
+      return breakEvenBayesPolicy(spec.prior, spec.tierPriors, spec.hysteresis);
   }
 }
 
@@ -272,6 +334,7 @@ export function runPolicy(
   const recorded = cumulativeTokens(px.tree, 1);
   const automatic = profile.cache.mode === 'automatic';
   const runs = px.models.map(() => 0);
+  const pastRuns = px.models.map((): number[] => []);
   const assignment: string[] = [];
   let previous: string | undefined;
   let previousSegments = 0;
@@ -287,6 +350,7 @@ export function runPolicy(
     px.models.forEach((mm, m) => {
       if (!allowed.has(m)) return;
       const below = turn.minTier !== undefined && mm.prices.tier < turn.minTier;
+      if (below && runs[m]! > 0) pastRuns[m]!.push(runs[m]!);
       runs[m] = below ? 0 : runs[m]! + 1;
       models.push({
         id: mm.prices.id,
@@ -305,6 +369,7 @@ export function runPolicy(
         tokenizerRatio: mm.ratio,
         outputMultiplier: mm.outputMultiplier,
         feasibleRun: runs[m]!,
+        pastRuns: pastRuns[m]!,
       });
     });
     const decision: Decision = {

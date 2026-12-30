@@ -23,7 +23,7 @@ import {
   numberFlag,
   type Command,
 } from './commands.js';
-import { fitSurvival } from './estimator.js';
+import { DEFAULT_RUN_PRIOR, fitSurvival } from './estimator.js';
 import { ledgerSummary, ledgerTable, notes, percent, table, usd, type Cell } from './format.js';
 import {
   chooseLifetime,
@@ -145,6 +145,8 @@ function regretCommand(args: Args, io: Io): number {
         return { kind, horizon, hysteresis };
       case 'break-even-survival':
         return { kind, curve, hysteresis };
+      case 'break-even-bayes':
+        return { kind, hysteresis };
       default:
         throw new UsageError(`unknown policy "${kind}"; choose from ${POLICY_KINDS.join(', ')}`);
     }
@@ -178,7 +180,8 @@ function regretCommand(args: Args, io: Io): number {
       `break-even-survival: run lengths fitted on ${String(curve.sessions)} session(s)` +
       (corpusPath === undefined
         ? ' of this file (in-sample; pass --corpus for a held-out fit).'
-        : '.'),
+        : '.') +
+      ` break-even-bayes: prior of ${String(DEFAULT_RUN_PRIOR.weight)} run of ${String(DEFAULT_RUN_PRIOR.meanRun)} turns, updated during the session; no corpus.`,
   );
   return 0;
 }

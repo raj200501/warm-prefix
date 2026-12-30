@@ -67,6 +67,7 @@ const policies = [
   wp.compactionOnly,
   wp.breakEvenPolicy(),
   wp.breakEvenSurvivalPolicy(curve),
+  wp.breakEvenBayesPolicy(),
 ];
 const widths = [26, 10, 14, 9];
 row(['schedule', 'cost', 'cost / optimum', 'switches'], widths);

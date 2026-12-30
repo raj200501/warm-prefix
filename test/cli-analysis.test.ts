@@ -130,12 +130,14 @@ describe('cli: regret', () => {
       'compaction-only',
       'break-even ',
       'break-even-survival',
+      'break-even-bayes',
     ]) {
       expect(r.out).toContain(name);
     }
     expect(r.out).toContain('in-sample; pass --corpus for a held-out fit');
+    expect(r.out).toContain('break-even-bayes: prior of 1 run of 8 turns');
     const rows = JSON.parse(run('regret', trace, '--json').out) as Regret[];
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(6);
     for (const row of rows) {
       expect(row.cost).toBeGreaterThanOrEqual(row.optimal);
       expect(row.regret).toBe(row.cost - row.optimal);
