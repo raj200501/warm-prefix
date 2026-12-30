@@ -57,7 +57,8 @@ into a beam for long sessions with many models.
 
 **Online rules.** Six rules decide turn by turn without seeing the future: `always-frontier`
 (the largest model throughout), `cache-blind` (the cheapest model allowed for the turn,
-whatever is cached), `compaction-only`, and three break-even rules that switch only when the
+whatever is cached), `compaction-only` (a change of model only where the prompt is
+rewritten), and three break-even rules that switch only when the
 saving over the turns they expect to stay pays for the cache they give up. They differ in
 that expectation: a fixed horizon (`break-even`), a survival curve fitted on other sessions
 (`break-even-survival`), and an estimate updated during the session (`break-even-bayes`).
@@ -89,9 +90,10 @@ All results are simulations on synthetic sessions of three kinds (`interactive`,
 
 ![Cost of six routing policies relative to the hindsight optimum, on three kinds of synthetic session](figures/regret.svg)
 
-Routing at all is worth far more than routing well: every rule that switches is within 1.217
-of the optimum, and the rule that never switches is at 1.676 or more. Among the rules that
-switch, `cache-blind` is the cheapest on this sheet. E7 asks why: given the true length of
+Routing turn by turn is worth far more than routing well: the four rules that may change
+model on any turn are within 1.217 of the optimum, while the rule that never changes model is
+at 1.676 or more and the one that changes it only where the prompt is rewritten at 1.537 or
+more. Among the four, `cache-blind` is the cheapest on this sheet. E7 asks why: given the true length of
 every stretch, the break-even rule is at 1.060 to 1.092 times the optimum, still above
 `cache-blind` in most rows, so the remaining gap is not an estimation error alone. On the
 `generic-automatic` sheet, where a switch loses less, `cache-blind` and `break-even` are both
