@@ -3,7 +3,7 @@
  * of what each model's cache held. One self-contained file: inline CSS and SVG, no scripts,
  * no external assets.
  */
-import { toUsd } from './money.js';
+import { formatUsd } from './money.js';
 import type { Ledger } from './types.js';
 
 export interface ReportRow {
@@ -30,7 +30,8 @@ export interface ReportInput {
 const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const money = (pico: number, digits = 4): string => `$${toUsd(pico).toFixed(digits)}`;
+/** Exact decimal rounding, the same as the command line prints. Axis values are rounded to a whole picodollar first. */
+const money = (pico: number, digits = 4): string => formatUsd(Math.round(pico), digits);
 const num = (n: number): string => n.toLocaleString('en-US');
 
 function clock(ms: number): string {
@@ -48,6 +49,20 @@ const COMPONENTS = [
   { key: 'cacheReadCost', label: 'cache read', color: 'var(--series-3)' },
   { key: 'outputCost', label: 'output', color: 'var(--series-4)' },
 ] as const;
+/** Keep-alive requests are drawn on the bar of the turn they follow, as a fifth part. */
+const KEEP_ALIVE = { label: 'keep-alive pings', color: 'var(--series-5)' } as const;
+
+/** The parts of the stacked cost chart for this ledger: four, or five when it has pings. */
+function partsOf(ledger: Ledger): readonly { label: string; color: string }[] {
+  return ledger.keepAlives.length > 0 ? [...COMPONENTS, KEEP_ALIVE] : COMPONENTS;
+}
+
+/** Cost of the keep-alive requests sent after each turn. */
+function pingCostAfter(ledger: Ledger): number[] {
+  const after = ledger.turns.map(() => 0);
+  for (const k of ledger.keepAlives) after[k.afterTurn] = (after[k.afterTurn] ?? 0) + k.total;
+  return after;
+}
 
 const WIDTH = 960;
 const RIGHT = 16;
@@ -71,15 +86,21 @@ function costChart(ledger: Ledger, frame: Frame): string {
   const turns = ledger.turns;
   if (turns.length === 0) return '<p class="muted">No turns.</p>';
   const bucket = Math.ceil(turns.length / 240);
+  const parts = partsOf(ledger);
+  const pings = pingCostAfter(ledger);
   const groups: { from: number; to: number; parts: number[]; switched: boolean }[] = [];
   for (let i = 0; i < turns.length; i += bucket) {
     const slice = turns.slice(i, i + bucket);
+    const values = COMPONENTS.map((c) =>
+      slice.reduce((n, t) => n + t[c.key] + (c.key === 'outputCost' ? t.penaltyCost : 0), 0),
+    );
+    if (parts.length > COMPONENTS.length) {
+      values.push(slice.reduce((n, t) => n + pings[t.index]!, 0));
+    }
     groups.push({
       from: i,
       to: i + slice.length - 1,
-      parts: COMPONENTS.map((c) =>
-        slice.reduce((n, t) => n + t[c.key] + (c.key === 'outputCost' ? t.penaltyCost : 0), 0),
-      ),
+      parts: values,
       switched: slice.some((t) => t.switched),
     });
   }
@@ -105,7 +126,7 @@ function costChart(ledger: Ledger, frame: Frame): string {
     const total = g.parts.reduce((a, b) => a + b, 0);
     const tip =
       `${label}: ${money(total, 6)}` +
-      COMPONENTS.map((c, j) => `\n${c.label}: ${money(g.parts[j]!, 6)}`).join('') +
+      parts.map((c, j) => `\n${c.label}: ${money(g.parts[j]!, 6)}`).join('') +
       (bucket === 1 ? `\nmodel: ${turns[g.from]!.model}` : '');
     out.push(`<g><title>${esc(tip)}</title>`);
     g.parts.forEach((part, j) => {
@@ -113,7 +134,7 @@ function costChart(ledger: Ledger, frame: Frame): string {
       const y1 = y(acc + part);
       const h = y(acc) - y1;
       out.push(
-        `<rect x="${x.toFixed(2)}" y="${y1.toFixed(2)}" width="${barWidth.toFixed(2)}" height="${Math.max(h, 0.5).toFixed(2)}" fill="${COMPONENTS[j]!.color}" stroke="var(--surface-1)" stroke-width="${barWidth >= 4 ? '1' : '0'}"/>`,
+        `<rect x="${x.toFixed(2)}" y="${y1.toFixed(2)}" width="${barWidth.toFixed(2)}" height="${Math.max(h, 0.5).toFixed(2)}" fill="${parts[j]!.color}" stroke="var(--surface-1)" stroke-width="${barWidth >= 4 ? '1' : '0'}"/>`,
       );
       acc += part;
     });
@@ -177,25 +198,54 @@ function cacheTimeline(ledger: Ledger, models: readonly string[], frame: Frame):
       );
       open = undefined;
     };
-    turns.forEach((t, i) => {
-      const c = t.cacheAfter.find((s) => s.model === model);
-      const next = i + 1 < turns.length ? turns[i + 1]!.atMs : t1;
-      if (!c || c.warmTokens === 0 || t.promptTokens === 0) {
+    // What this model has cached of the current prompt changes at every turn and at every
+    // keep-alive sent to it; between two such events it only runs out.
+    const events = [
+      ...turns.map((t, i) => {
+        const c = t.cacheAfter.find((s) => s.model === model);
+        return {
+          at: t.atMs,
+          turn: i,
+          warm: c?.warmTokens ?? 0,
+          expires: c?.expiresAtMs ?? t.atMs,
+          prompt: t.promptTokens,
+        };
+      }),
+      ...ledger.keepAlives
+        .filter((k) => k.model === model && k.cacheReadTokens > 0)
+        .map((k) => ({
+          at: k.atMs,
+          turn: k.afterTurn,
+          warm: k.cacheReadTokens,
+          expires: k.expiresAtMs,
+          prompt: turns[k.afterTurn]?.promptTokens ?? 0,
+        })),
+    ].sort((a, b) => a.at - b.at || a.turn - b.turn);
+    events.forEach((e, i) => {
+      const next = i + 1 < events.length ? events[i + 1]!.at : t1;
+      if (e.warm === 0 || e.prompt === 0) {
         flush();
         return;
       }
-      const until = Math.min(c.expiresAtMs, next);
-      const band = Math.min(3, Math.floor((4 * c.warmTokens) / t.promptTokens));
-      if (open && open.band === band && open.to >= t.atMs) {
+      const until = Math.min(e.expires, next);
+      const band = Math.min(3, Math.floor((4 * e.warm) / e.prompt));
+      if (open && open.band === band && open.to >= e.at) {
         open.to = until;
-        open.lastTurn = i;
+        open.lastTurn = e.turn;
       } else {
         flush();
-        open = { from: t.atMs, to: until, band, first: i, lastTurn: i };
+        open = { from: e.at, to: until, band, first: e.turn, lastTurn: e.turn };
       }
       if (until < next) flush();
     });
     flush();
+    for (const k of ledger.keepAlives) {
+      if (k.model !== model || k.atMs > t1) continue;
+      out.push(
+        `<circle class="ping" cx="${x(k.atMs).toFixed(2)}" cy="${String(y + 20.5)}" r="2">` +
+          `<title>keep-alive to ${esc(model)} at ${clock(k.atMs - t0)}: ${k.cacheReadTokens > 0 ? `read ${num(k.cacheReadTokens)} tokens, ${money(k.total, 6)}` : 'nothing alive, not sent'}</title></circle>`,
+      );
+    }
     if (turns.length <= 600) {
       turns.forEach((t) => {
         if (t.model === model) {
@@ -214,7 +264,7 @@ function cacheTimeline(ledger: Ledger, models: readonly string[], frame: Frame):
     );
   }
   out.push(
-    `<text class="tick" x="${String(LEFT + PLOT / 2)}" y="${String(base + 30)}" text-anchor="middle">time since the first request; darker means more of the prompt is cached; ticks below a lane are turns run on that model</text>`,
+    `<text class="tick" x="${String(LEFT + PLOT / 2)}" y="${String(base + 30)}" text-anchor="middle">time since the first request; darker means more of the prompt is cached; ticks below a lane are turns run on that model${ledger.keepAlives.length > 0 ? ', circles are keep-alive pings' : ''}</text>`,
   );
   return `<svg viewBox="0 0 ${String(WIDTH)} ${String(base + 38)}" role="img" aria-label="Cache state per model over time">${out.join('')}</svg>`;
 }
@@ -234,7 +284,16 @@ function turnTable(ledger: Ledger): string {
       `<tr><td>${String(t.index)}</td><td class="l">${esc(t.model)}${t.switched ? ' (switch)' : ''}</td>` +
       `<td>${num(t.promptTokens)}</td><td>${num(t.freshTokens)}</td><td>${num(t.cacheWriteTokens)}</td>` +
       `<td>${num(t.cacheReadTokens)}</td><td>${num(t.outputTokens)}</td><td>${money(t.total, 6)}</td>` +
-      `<td>${warm ? clock(Math.max(0, warm.expiresAtMs - t.atMs)) : '-'}</td></tr>`
+      `<td>${warm ? clock(Math.max(0, warm.expiresAtMs - t.atMs)) : '-'}</td></tr>` +
+      ledger.keepAlives
+        .filter((k) => k.afterTurn === t.index)
+        .map(
+          (k) =>
+            `<tr class="muted"><td></td><td class="l">ping ${esc(k.model)}</td><td></td><td></td><td></td>` +
+            `<td>${num(k.cacheReadTokens)}</td><td>${num(k.outputTokens)}</td><td>${money(k.total, 6)}</td>` +
+            `<td>${clock(Math.max(0, k.expiresAtMs - k.atMs))}</td></tr>`,
+        )
+        .join('')
     );
   });
   return (
@@ -248,9 +307,9 @@ function turnTable(ledger: Ledger): string {
 const STYLE = `
 :root{color-scheme:light dark}
 .viz-root{--surface-1:#ffffff;--surface-2:#f4f4f4;--text-primary:#191919;--text-secondary:#666666;--rule:#dddddd;
---series-1:#257de0;--series-2:#f47230;--series-3:#00b894;--series-4:#f2a600}
+--series-1:#257de0;--series-2:#f47230;--series-3:#00b894;--series-4:#f2a600;--series-5:#ee7fac}
 @media (prefers-color-scheme:dark){.viz-root{--surface-1:#191919;--surface-2:#262626;--text-primary:#efefef;--text-secondary:#9c9c9c;--rule:#3a3a3a;
---series-1:#338ced;--series-2:#e76624;--series-3:#00a888;--series-4:#d28e05}}
+--series-1:#338ced;--series-2:#e76624;--series-3:#00a888;--series-4:#d28e05;--series-5:#e24d8b}}
 body{margin:0;background:var(--surface-1)}
 .viz-root{background:var(--surface-1);color:var(--text-primary);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;max-width:1000px;margin:0 auto;padding:24px 20px 48px}
 h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:32px 0 8px}
@@ -264,6 +323,7 @@ svg{width:100%;height:auto;display:block}
 .grid{stroke:var(--rule);stroke-width:1}
 .lane{fill:var(--surface-2)}
 .mark{stroke:var(--text-secondary);stroke-width:1}
+.ping{fill:var(--surface-1);stroke:var(--series-5);stroke-width:1.5}
 .switch{fill:var(--text-secondary)}
 .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--text-secondary);margin:4px 0 8px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
@@ -280,11 +340,15 @@ function charts(ledger: Ledger, label: string, models: readonly string[], frame:
   const t = ledger.totals;
   return [
     `<h2>Cost per turn, ${esc(label)}</h2>`,
-    `<div class="legend">${COMPONENTS.map((c) => `<span><i style="background:${c.color}"></i>${c.label}</span>`).join('')}</div>`,
+    `<div class="legend">${partsOf(ledger)
+      .map((c) => `<span><i style="background:${c.color}"></i>${c.label}</span>`)
+      .join('')}</div>`,
     costChart(ledger, frame),
     `<div class="muted">Totals: ${COMPONENTS.map((c, i) => `${c.label} ${money([t.input, t.cacheWrite, t.cacheRead, t.output][i]!)}`).join(', ')}` +
       (t.penalty > 0 ? `, retry surcharge ${money(t.penalty)} (drawn with output)` : '') +
-      (t.keepAlive > 0 ? `, keep-alive pings ${money(t.keepAlive)} (not drawn)` : '') +
+      (ledger.keepAlives.length > 0
+        ? `, ${String(ledger.keepAlives.length)} keep-alive pings ${money(t.keepAlive)} (drawn on the turn they follow)`
+        : '') +
       '.</div>',
     `<h2>Cache state per model, ${esc(label)}</h2>`,
     cacheTimeline(ledger, models, frame),

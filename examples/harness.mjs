@@ -26,7 +26,7 @@ try {
 const profile = wp.loadProfile('generic-explicit');
 const TTL = wp.lifetimeTtl(profile, profile.cache.defaultLifetime);
 const LIFETIME = profile.cache.defaultLifetime;
-const usd = (pico) => `$${wp.toUsd(pico).toFixed(4)}`;
+const usd = (pico) => wp.formatUsd(pico, 4);
 const num = (n) => n.toLocaleString('en-US');
 const plural = (n, word) => `${String(n)} ${word}${n === 1 ? '' : 's'}`;
 const clock = (ms) =>

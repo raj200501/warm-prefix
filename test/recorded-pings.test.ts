@@ -209,6 +209,7 @@ describe('pricing recorded pings', () => {
         cacheReadTokens: 4_000,
         outputTokens: 1,
         total: 4_000 * READ + OUT, // $0.002025
+        expiresAtMs: 290_000 + 5 * MIN, // the lifetime starts again at the ping
       },
     ]);
     expect(ledger.turns.map((t) => [t.cacheReadTokens, t.cacheWriteTokens])).toEqual([
@@ -270,6 +271,7 @@ describe('pricing recorded pings', () => {
         cacheReadTokens: 0,
         outputTokens: 0,
         total: 0,
+        expiresAtMs: 290_000,
       },
     ]);
     expect(moved.totals.keepAlive).toBe(0);

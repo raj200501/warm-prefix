@@ -357,6 +357,7 @@ export class Simulator {
       cacheReadTokens: 0,
       outputTokens: 0,
       total: 0,
+      expiresAtMs: atMs,
     };
     if (target !== 0) {
       const params: CacheParams = { ...px.params, placement: 'anchored' };
@@ -373,6 +374,9 @@ export class Simulator {
         px.lifetimeMs[t]!,
       );
       this.entries[m] = step.entries;
+      for (const e of step.entries) {
+        if (e.exp > ka.expiresAtMs && isPrefixOf(px.tree, target, e.node)) ka.expiresAtMs = e.exp;
+      }
       ka.cacheReadTokens = step.read;
       ka.outputTokens = px.pingOutputTokens;
       ka.total = addCost(

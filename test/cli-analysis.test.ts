@@ -367,6 +367,28 @@ describe('cli: report', () => {
     expect(html).toContain('aria-label="Cache state per model over time"');
     // No scripts, no external assets.
     expect(html).not.toMatch(/<script|<link|<img|<iframe|@import|url\(|https?:\/\//i);
+    // A session without keep-alives has no fifth part in the legend and no ping marks.
+    expect(html).not.toContain('keep-alive pings');
+    expect(html).not.toContain('<circle class="ping"');
+  });
+
+  it('draws recorded keep-alive requests: cost part, timeline marks and ledger rows', () => {
+    const out = join(dir, 'report-pings.html');
+    expect(run('report', `${examples}harness.jsonl`, '--out', out).code).toBe(0);
+    const html = readFileSync(out, 'utf8');
+    expect(html).toContain(
+      '<span><i style="background:var(--series-5)"></i>keep-alive pings</span>',
+    );
+    expect(html).toContain('16 keep-alive pings $0.5214 (drawn on the turn they follow)');
+    expect(html.match(/<circle class="ping"/g)).toHaveLength(16);
+    expect(html.match(/<td class="l">ping syn-(large|medium)<\/td>/g)).toHaveLength(16);
+    expect(html).toContain('circles are keep-alive pings');
+    expect(html).toContain('knowing the whole session, without keep-alive pings');
+    // The first ping to the large model: sent 5m47s in, 37,420 tokens read.
+    expect(html).toContain(
+      '<title>keep-alive to syn-large at 5m 47s: read 37,420 tokens, $0.018735</title>',
+    );
+    expect(html).not.toMatch(/<script|<link|<img|<iframe|@import|url\(|https?:\/\//i);
   });
 });
 

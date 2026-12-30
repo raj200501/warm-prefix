@@ -388,7 +388,10 @@ and remarks to stderr, so `import` can be piped. A reader that closes the pipe e
 all of this on the built program, run as a child process.
 
 `replay` lists a keep-alive request as a `ping` row under the turn it follows; the running total
-counts it.
+counts it. The HTML report draws the pings sent after a turn as a fifth part of that turn's
+bar, marks each on the lane of its model, and extends what the lane shows as cached to the
+lifetime the ping restarted. Money in the report is rounded the same exact way as on the
+command line.
 
 `bench` writes one Markdown and one JSON file per experiment and an index of the directory. The
 index is rebuilt from every result file found there, so `bench --only E1` replaces one

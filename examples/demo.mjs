@@ -20,7 +20,7 @@ try {
   process.exit(1);
 }
 
-const usd = (pico, digits = 4) => `$${wp.toUsd(pico).toFixed(digits)}`;
+const usd = (pico, digits = 4) => wp.formatUsd(Math.round(pico), digits);
 const heading = (text) => console.log(`\n== ${text}`);
 const row = (cells, widths) =>
   console.log(

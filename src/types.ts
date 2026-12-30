@@ -209,6 +209,8 @@ export interface KeepAliveCost {
   cacheReadTokens: number;
   outputTokens: number;
   total: Pico;
+  /** Until when the prefix it read is cached now. Equal to `atMs` when nothing was alive. */
+  expiresAtMs: number;
 }
 
 export interface Ledger {

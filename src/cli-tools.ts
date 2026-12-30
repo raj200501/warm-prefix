@@ -120,12 +120,14 @@ function reportCommand(args: Args, io: Io): number {
     { kind: 'break-even' },
     { kind: 'break-even-survival', curve },
   ];
+  // The optimum and the policies choose models only; say so when the recording has pings.
+  const pings = ledger.keepAlives.length > 0 ? ', without keep-alive pings' : '';
   const comparisons: ReportRow[] = [
     {
       label: 'hindsight optimum',
       total: best.total,
       switches: best.ledger.switches,
-      note: 'cheapest model per turn, knowing the whole session',
+      note: `cheapest model per turn, knowing the whole session${pings}`,
     },
     ...specs.map((spec): ReportRow => {
       const run = runPolicy(session, makePolicy(spec), profile, constraints);
@@ -134,9 +136,9 @@ function reportCommand(args: Args, io: Io): number {
         total: run.ledger.totals.total,
         switches: run.ledger.switches,
         note:
-          spec.kind === 'break-even-survival'
+          (spec.kind === 'break-even-survival'
             ? 'online; run lengths fitted on the sessions of this file'
-            : 'online',
+            : 'online') + pings,
       };
     }),
   ];
@@ -155,7 +157,6 @@ function reportCommand(args: Args, io: Io): number {
   return 0;
 }
 
-/** Writes one Markdown and one JSON file per experiment, plus an index. */
 /** What the index needs to know about a result file that is already in the directory. */
 interface IndexEntry {
   id: string;
