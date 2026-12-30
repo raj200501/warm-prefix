@@ -24,6 +24,11 @@ npm run bench:smoke
 
 All four run in CI on Node 20 and 22. `npm test` rebuilds `dist/` for the end-to-end tests.
 
+`npm ci` and `npm install` work from the committed lockfile as they are. When a development
+dependency changes, regenerate the lockfile with `npm install --legacy-peer-deps`: the resolver
+of npm 10.9 stops with an internal error on the optional peer dependencies of the test runner.
+`npm audit` should report nothing before a change is sent.
+
 ## Rules of the house
 
 - No runtime dependencies. Development dependencies need a reason.

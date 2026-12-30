@@ -2,7 +2,7 @@
  * CLI commands that produce files: synth and import (traces), report (HTML), bench
  * (experiment results).
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { IMPORT_FORMATS, importUsageLog, type ImportFormat } from './adapters.js';
 import { UsageError, type Args, type Io } from './args.js';
@@ -11,6 +11,7 @@ import {
   EXPERIMENT_IDS,
   experimentMarkdown,
   runBench,
+  type BenchEnvironment,
   type BenchReport,
 } from './bench.js';
 import {
@@ -155,27 +156,71 @@ function reportCommand(args: Args, io: Io): number {
 }
 
 /** Writes one Markdown and one JSON file per experiment, plus an index. */
+/** What the index needs to know about a result file that is already in the directory. */
+interface IndexEntry {
+  id: string;
+  title: string;
+  seconds: number;
+  environment: BenchEnvironment;
+}
+
+/** Reads the E<n>.json files of a results directory, in experiment order. */
+function resultsIn(dir: string): IndexEntry[] {
+  const entries: IndexEntry[] = [];
+  for (const name of readdirSync(dir)) {
+    if (!/^E\d+\.json$/.test(name)) continue;
+    try {
+      const raw = JSON.parse(readFileSync(join(dir, name), 'utf8')) as Partial<IndexEntry>;
+      if (
+        typeof raw.id === 'string' &&
+        typeof raw.title === 'string' &&
+        typeof raw.seconds === 'number' &&
+        typeof raw.environment === 'object' &&
+        raw.environment !== null
+      ) {
+        entries.push(raw as IndexEntry);
+      }
+    } catch {
+      // Not a result file of this program: leave it alone and out of the index.
+    }
+  }
+  return entries.sort((x, y) => Number(x.id.slice(1)) - Number(y.id.slice(1)));
+}
+
+/**
+ * Writes one Markdown and one JSON file per experiment and the index of the directory. The
+ * index lists every result in the directory, so regenerating one experiment keeps the others.
+ */
 export function writeBench(report: BenchReport, dir: string): string[] {
   const files: string[] = [];
   const env = report.environment;
   for (const x of report.experiments) {
     const md = join(dir, `${x.id}.md`);
+    const json = join(dir, `${x.id}.json`);
     write(md, experimentMarkdown(x, env));
-    write(join(dir, `${x.id}.json`), JSON.stringify({ environment: env, ...x }, null, 2) + '\n');
-    files.push(md);
+    write(json, JSON.stringify({ environment: env, ...x }, null, 2) + '\n');
+    files.push(md, json);
   }
+  const all = resultsIn(dir);
+  const oneRun = all.every((x) => JSON.stringify(x.environment) === JSON.stringify(env));
   const index = [
     '# Experiment results',
     '',
     'Simulations on synthetic sessions under the stated profiles. Nothing here was measured',
     'against a provider. Each file states its setup and the command that regenerates it.',
     '',
-    environmentLine(env),
+    oneRun
+      ? environmentLine(env)
+      : 'The files come from different runs; each states its own date and machine.',
     '',
-    '| experiment | what it shows | seconds |',
-    '| --- | --- | --- |',
-    ...report.experiments.map(
-      (x) => `| [${x.id}](${x.id}.md) | ${x.title} | ${x.seconds.toFixed(1)} |`,
+    `| experiment | what it shows | seconds |${oneRun ? '' : ' run |'}`,
+    `| --- | --- | --- |${oneRun ? '' : ' --- |'}`,
+    ...all.map(
+      (x) =>
+        `| [${x.id}](${x.id}.md) | ${x.title} | ${x.seconds.toFixed(1)} |` +
+        (oneRun
+          ? ''
+          : ` ${x.environment.date}, seed ${String(x.environment.seed)}, ${x.environment.mode} run |`),
     ),
     '',
   ].join('\n');

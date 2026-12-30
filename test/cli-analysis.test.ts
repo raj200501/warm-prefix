@@ -385,6 +385,23 @@ describe('cli: bench', () => {
     expect(readFileSync(join(out, 'README.md'), 'utf8')).toContain('[E4](E4.md)');
     expect(run('bench', '--only', 'E9').code).toBe(2);
   });
+
+  it('keeps the other experiments in the index when one is regenerated', () => {
+    const out = join(dir, 'bench-index');
+    const first = run('bench', '--smoke', '--only', 'E3,E4', '--out', out);
+    expect(first.out).toContain(`wrote 5 files to ${out}`); // two experiments, md and json, and the index
+    const again = run('bench', '--smoke', '--only', 'E4', '--seed', '2', '--out', out);
+    expect(again.code).toBe(0);
+    expect(again.out).toContain(`wrote 3 files to ${out}`);
+    const index = readFileSync(join(out, 'README.md'), 'utf8');
+    expect(index).toContain('[E3](E3.md)');
+    expect(index).toContain('[E4](E4.md)');
+    // The two files now come from different runs, and the index says which.
+    expect(index).toMatch(/\| \[E3\]\(E3\.md\) \|.*seed 1, smoke run/);
+    expect(index).toMatch(/\| \[E4\]\(E4\.md\) \|.*seed 2, smoke run/);
+    // A file that is not a result is left alone and not listed.
+    expect(index).not.toContain('E9');
+  });
 });
 
 describe('cli helpers', () => {

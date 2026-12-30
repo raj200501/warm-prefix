@@ -376,3 +376,8 @@ and reported usage differ on any turn, so it can gate a profile in CI. Results g
 and remarks to stderr, so `import` can be piped. A reader that closes the pipe early
 (`warm-prefix replay trace.jsonl | head`) ends the program quietly. `test/e2e.test.ts` checks
 all of this on the built program, run as a child process.
+
+`bench` writes one Markdown and one JSON file per experiment and an index of the directory. The
+index is rebuilt from every result file found there, so `bench --only E1` replaces one
+experiment and keeps the others listed; when the files come from different runs the index
+says so per row instead of printing one date and machine for all of them.
