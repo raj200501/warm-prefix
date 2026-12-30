@@ -1,0 +1,62 @@
+{
+  "name": "warm-prefix",
+  "version": "0.1.0",
+  "description": "Cache-exact cost accounting for model routing in long agent sessions, with a hindsight-optimal baseline.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Raj Kashikar",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raj200501/warm-prefix.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "warm-prefix": "dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./profiles/*": "./profiles/*"
+  },
+  "files": [
+    "dist",
+    "profiles",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "bench": "node dist/cli.js bench",
+    "bench:smoke": "node dist/cli.js bench --smoke --out bench/smoke-results",
+    "demo": "node examples/demo.mjs",
+    "prepare": "npm run build"
+  },
+  "keywords": [
+    "prompt-caching",
+    "model-routing",
+    "cost",
+    "agents",
+    "dynamic-programming"
+  ],
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^20.19.0",
+    "eslint": "^10.17.0",
+    "fast-check": "^4.11.1",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.79.0",
+    "vitest": "^3.2.7"
+  }
+}

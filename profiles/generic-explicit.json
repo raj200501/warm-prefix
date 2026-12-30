@@ -1,0 +1,47 @@
+{
+  "schema": "warm-prefix.profile/1",
+  "id": "generic-explicit",
+  "description": "Synthetic three-tier price sheet with explicit cache breakpoints, a 5-minute and a 1-hour lifetime class, a 1.25x / 2x write premium and a 0.1x cached-read price. Model names are invented; ratios are typical of public price sheets.",
+  "asOf": "2026-12-30",
+  "synthetic": true,
+  "cache": {
+    "mode": "explicit",
+    "lifetimes": [
+      { "id": "5m", "ttlMs": 300000 },
+      { "id": "1h", "ttlMs": 3600000 }
+    ],
+    "defaultLifetime": "5m",
+    "refreshOnRead": true,
+    "minCacheableTokens": 1024,
+    "maxBreakpoints": 4,
+    "lookbackBlocks": 20,
+    "readGranularityTokens": 1,
+    "ttlAnchor": "start"
+  },
+  "models": [
+    {
+      "id": "syn-large",
+      "tier": 3,
+      "input": 5000000,
+      "cacheRead": 500000,
+      "cacheWrite": { "5m": 6250000, "1h": 10000000 },
+      "output": 25000000
+    },
+    {
+      "id": "syn-medium",
+      "tier": 2,
+      "input": 1000000,
+      "cacheRead": 100000,
+      "cacheWrite": { "5m": 1250000, "1h": 2000000 },
+      "output": 5000000
+    },
+    {
+      "id": "syn-small",
+      "tier": 1,
+      "input": 200000,
+      "cacheRead": 20000,
+      "cacheWrite": { "5m": 250000, "1h": 400000 },
+      "output": 1000000
+    }
+  ]
+}

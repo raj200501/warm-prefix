@@ -1,0 +1,8 @@
+dist
+node_modules
+bench/results
+bench/smoke-results
+examples/traces
+test/fixtures
+package-lock.json
+CHANGELOG.md

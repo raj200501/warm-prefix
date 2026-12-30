@@ -1,0 +1,44 @@
+{
+  "schema": "warm-prefix.profile/1",
+  "id": "generic-automatic",
+  "description": "Synthetic three-tier price sheet with automatic prefix caching: no write premium, a 0.25x cached-read price, a single 10-minute lifetime that restarts on use, and reads rounded down to 1024 + k*128 tokens. Model names are invented; ratios are typical of public price sheets.",
+  "asOf": "2026-12-30",
+  "synthetic": true,
+  "cache": {
+    "mode": "automatic",
+    "lifetimes": [{ "id": "auto", "ttlMs": 600000 }],
+    "defaultLifetime": "auto",
+    "refreshOnRead": true,
+    "minCacheableTokens": 1024,
+    "maxBreakpoints": 0,
+    "lookbackBlocks": 0,
+    "readGranularityTokens": 128,
+    "ttlAnchor": "start"
+  },
+  "models": [
+    {
+      "id": "syn-auto-large",
+      "tier": 3,
+      "input": 2000000,
+      "cacheRead": 500000,
+      "cacheWrite": { "auto": 2000000 },
+      "output": 8000000
+    },
+    {
+      "id": "syn-auto-medium",
+      "tier": 2,
+      "input": 400000,
+      "cacheRead": 100000,
+      "cacheWrite": { "auto": 400000 },
+      "output": 1600000
+    },
+    {
+      "id": "syn-auto-small",
+      "tier": 1,
+      "input": 100000,
+      "cacheRead": 25000,
+      "cacheWrite": { "auto": 100000 },
+      "output": 400000
+    }
+  ]
+}

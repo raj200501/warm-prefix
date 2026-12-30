@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+bench/smoke-results/
+*.log
+.env
+.env.*
+.DS_Store
