@@ -9,7 +9,8 @@ taken and is marked as a decision (D1, D2, ...).
 ```text
 trace (JSONL)  ->  prefix tree  ->  cache state machine  ->  ledger
                                          |                     |
-                                         |                     +-- replay / reprice / reconcile
+                                         |                     +-- replay, reprice,
+                                         |                         reconcile
                                          +-- hindsight DP, online policies, keep-alive
 profile (JSON)  ------------------------^
 ```

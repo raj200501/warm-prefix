@@ -90,9 +90,12 @@ prints the same costs. The way back moves the decision. With `p_return = 1` and 
 the threshold is `0.25 * (1.25 - 0.10) * 58,500 = 16,819`, and
 
 ```text
-n = 2, sigma = 1:  returnCost = 5.75 * (61,500 - 58,500) =  17,250   11,125 -  17,250 < 16,819   stay
-n = 3, sigma = 1:  returnCost = 5.75 * (63,000 - 58,500) =  25,875   51,225 -  25,875 > 16,819   switch
-n = 3, sigma = 0:  returnCost = 5.75 *  63,000           = 362,250   51,225 - 362,250 < 16,819   stay
+n = 2, sigma = 1:  returnCost = 5.75 * (61,500 - 58,500) =  17,250
+                   11,125 -  17,250 < 16,819   stay
+n = 3, sigma = 1:  returnCost = 5.75 * (63,000 - 58,500) =  25,875
+                   51,225 -  25,875 > 16,819   switch
+n = 3, sigma = 0:  returnCost = 5.75 *  63,000           = 362,250
+                   51,225 - 362,250 < 16,819   stay
 ```
 
 A detour to `syn-medium` pays from 3 turns on if the cache on `syn-large` survives it, and
@@ -163,8 +166,8 @@ it shortly before it would expire and restarts the lifetime. Pings follow a time
 the expiry).
 
 ```text
-r = read*W + out*pingOutputTokens     cost of one ping
-B = (write - read)*W                  cost of a miss: the prefix is written instead of read
+r = read*W + out*pingOutputTokens  cost of one ping
+B = (write - read)*W               cost of a miss: the prefix is written instead of read
 ```
 
 A gap of length `G` needs `n(G) = 0` pings if `G < ttl`, else `floor((G - ttl)/I) + 1`.
@@ -205,7 +208,7 @@ Worked example (`generic-explicit`, `syn-large`, `W = 100,000`, 5-minute lifetim
 token per ping), in micro-dollars:
 
 ```text
-r = 0.50*100,000 + 25*1 = 50,025      B = (6.25 - 0.50)*100,000 = 575,000      B/r = 11.49
+r = 0.50*100,000 + 25*1 = 50,025    B = (6.25 - 0.50)*100,000 = 575,000    B/r = 11.49
 K = ceil(11.49) - 1 = 11
 w(11) = (11*50,025 + 575,000) / 575,000     = 1.957
 w(10) = (10*50,025 + 575,000) / (11*50,025) = 1.954     =>   ping at most 10 times

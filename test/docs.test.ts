@@ -1,6 +1,7 @@
 /**
  * The Markdown files: every relative link points at a file of the repository, every anchor at
- * a heading of its target, and every repository path written as code exists.
+ * a heading of its target, every repository path written as code exists, and no code block
+ * is wider than GitHub shows.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -101,5 +102,26 @@ describe('the Markdown files', () => {
       });
     }
     expect(missing).toEqual([]);
+  });
+
+  it('keep code blocks within the width GitHub shows without cutting them off', () => {
+    const wide: string[] = [];
+    for (const file of files) {
+      let fence = '';
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          const m = /^\s*(?:```|~~~)(\w*)/.exec(line);
+          if (m) {
+            fence = fence === '' ? (m[1] ?? '') || 'text' : '';
+            return;
+          }
+          // A JSONL record is one line whatever its length.
+          if (fence !== '' && fence !== 'jsonl' && line.length > 88) {
+            wide.push(`${name(file)}:${String(i + 1)}: ${String(line.length)} columns`);
+          }
+        });
+    }
+    expect(wide).toEqual([]);
   });
 });

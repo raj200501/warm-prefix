@@ -43,7 +43,9 @@ fail on a case CI has not seen. New cases come from other seeds: the second CI j
 number, and a sweep over many seeds is a loop.
 
 ```bash
-for seed in $(seq 1 300); do WARM_PREFIX_FC_SEED=$seed timeout 600 npx vitest run || break; done
+for seed in $(seq 1 300); do
+  WARM_PREFIX_FC_SEED=$seed timeout 600 npx vitest run || break
+done
 ```
 
 `WARM_PREFIX_FC_SEED=random` draws a new seed for every property, as fast-check does by itself.

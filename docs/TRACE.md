@@ -75,7 +75,12 @@ invalidates everything after it, exactly as a provider's prefix cache does.
 ### Usage
 
 ```json
-{ "inputTokens": 0, "cacheWriteTokens": 1150, "cacheReadTokens": 3400, "outputTokens": 300 }
+{
+  "inputTokens": 0,
+  "cacheWriteTokens": 1150,
+  "cacheReadTokens": 3400,
+  "outputTokens": 300
+}
 ```
 
 `inputTokens` counts prompt tokens billed at the full input price, that is neither read from
